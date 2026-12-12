@@ -118,21 +118,34 @@ async function evaluateRoute(event) {
   return json(200, { ...result, fuente, mentor })
 }
 
+// El código decide el único tema del que hablará el mentor; la IA solo lo redacta.
+// Así el modelo no inventa problemas que el evaluador no detectó.
+function pickFocus(result) {
+  const req = result.requisitos.find((r) => !r.ok)
+  if (req) return { tipo: 'corregir', tema: req.texto, ayuda: req.pista }
+  const flow = result.flujos.find((f) => !f.ok)
+  if (flow) return { tipo: 'corregir', tema: `Falta conectar: ${flow.texto}`, ayuda: 'Conecta esos servicios en el tablero (clic en uno y luego en el otro).' }
+  if (result.costo > result.presupuesto) return { tipo: 'corregir', tema: 'El diseño supera el presupuesto del cliente', ayuda: result.consejos.at(-1) }
+  const bonus = result.bonus.find((b) => !b.ok)
+  if (bonus) return { tipo: 'mejora opcional', tema: bonus.texto, ayuda: `Servicio sugerido: ${bonus.anyOf.map((id) => SERVICE_BY_ID[id].name).join(' o ')}` }
+  const low = [...result.pilares].sort((a, b) => a.valor - b.valor)[0]
+  if (low.valor < 100) return { tipo: 'mejora opcional', tema: `Subir el pilar "${low.nombre}"`, ayuda: result.consejos[0] ?? '' }
+  return { tipo: 'felicitar', tema: 'Diseño perfecto: cumple todo, dentro del presupuesto y con buenas prácticas', ayuda: 'Invítalo a la siguiente misión.' }
+}
+
 async function askMentor(mission, nodes, edges, result) {
   const byUid = Object.fromEntries(nodes.map((n) => [n.uid, SERVICE_BY_ID[n.serviceId].name]))
+  const focus = pickFocus(result)
   const context = {
     mision: { titulo: mission.titulo, cliente: mission.cliente, historia: mission.historia, presupuestoUSDmes: mission.presupuesto },
     disenoDelJugador: {
-      servicios: nodes.map((n) => byUid[n.uid]),
+      servicios: [...new Set(nodes.map((n) => n.serviceId))].map((id) => `${SERVICE_BY_ID[id].name}: ${SERVICE_BY_ID[id].desc}`),
       conexiones: edges.map((e) => `${byUid[e.from]} -> ${byUid[e.to]}`),
     },
-    evaluacion: {
-      puntaje: result.score,
-      costoEstimadoUSDmes: result.costo,
-      requisitosFaltantes: result.requisitos.filter((r) => !r.ok).map((r) => r.texto),
-      conexionesFaltantes: result.flujos.filter((f) => !f.ok).map((f) => f.texto),
-      observaciones: result.consejos,
-    },
+    loQueHizoBien: result.requisitos.filter((r) => r.ok).map((r) => r.texto),
+    puntaje: result.score,
+    costoEstimadoUSDmes: result.costo,
+    enfoque: focus,
   }
 
   const client = await getBedrock()
@@ -142,17 +155,26 @@ async function askMentor(mission, nodes, edges, result) {
       system: [{
         text:
           'Eres un mentor de arquitectura en AWS, amable y claro, para principiantes que hablan español. ' +
-          'Responde en español neutro, en máximo 4 frases, sin markdown ni listas. ' +
-          'Primero reconoce algo concreto que el jugador hizo bien; luego explica el problema más importante ' +
-          'de su diseño en lenguaje sencillo y relacionado con el negocio del cliente; termina con un consejo accionable. ' +
-          'Usa solo los datos que se te dan; no inventes requisitos ni precios.',
+          'Responde en español neutro, en exactamente 3 frases, sin markdown ni listas. ' +
+          'Frase 1: reconoce algo concreto de "loQueHizoBien"; si está vacío, anima al jugador con calidez ' +
+          'sin decir que no hizo nada bien. ' +
+          'Frase 2: habla SOLO del "enfoque": si su tipo es "corregir", explica por qué importa para el negocio del cliente; ' +
+          'si es "mejora opcional", di que el diseño ya cumple y presenta la mejora como un extra; ' +
+          'si es "felicitar", celebra el logro sin sugerir cambios. ' +
+          'Frase 3: un consejo accionable basado en "enfoque.ayuda". ' +
+          'No menciones ningún otro problema, servicio ni mejora fuera del enfoque. No inventes precios. ' +
+          'Escribe como un mentor que conversa: nunca uses etiquetas como "Enfoque:", "Frase 1:" o "Consejo:".',
       }],
       messages: [{ role: 'user', content: [{ text: JSON.stringify(context) }] }],
-      inferenceConfig: { maxTokens: 300, temperature: 0.4 },
+      inferenceConfig: { maxTokens: 300, temperature: 0.2 },
     }),
     { abortSignal: AbortSignal.timeout(8000) },
   )
-  const text = res.output?.message?.content?.map((c) => c.text).join('').trim()
+  const text = res.output?.message?.content
+    ?.map((c) => c.text)
+    .join('')
+    .replace(/(^|[.!?]\s+)(?:enfoque|frase \d|un consejo|consejo)\s*:\s*(\p{L})/giu, (_, pre, ch) => pre + ch.toUpperCase())
+    .trim()
   if (!text) throw new Error('Respuesta vacía del modelo')
   return text
 }

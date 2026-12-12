@@ -35,7 +35,7 @@ Hay una **versión 2D funcional** que sirve como base y como respaldo si el 3D n
 **Pendiente:**
 - [x] AWS: API Gateway + Lambda + DynamoDB (ranking) + CloudWatch
 - [x] AWS: despliegue en Amplify Hosting
-- [ ] AWS: mentor IA con Bedrock. *El código ya está desplegado; AWS aún no habilita Bedrock en la cuenta (caso de soporte abierto). Mientras tanto, la Lambda responde con un mentor por reglas.*
+- [x] AWS: mentor IA con Amazon Bedrock (Nova Lite), con respaldo por reglas
 - [ ] Frontend: versión 3D
 - [ ] Generación de misiones nuevas con IA
 - [ ] Diagrama de arquitectura, README final y video
@@ -151,8 +151,13 @@ const top = await getRanking(mission.id)  // [{ player, score, estrellas, costo 
 | **AWS CloudFormation** | Toda la infraestructura como código (`backend/template.yaml`) | ✅ |
 | **Amazon S3** | Artefactos de despliegue | ✅ |
 | **AWS IAM** | Rol de mínimo privilegio para la Lambda | ✅ |
-| **Amazon Bedrock** (Amazon Nova Lite) | Mentor IA: retroalimentación personalizada | ⏳ código listo, a la espera de que AWS habilite la cuenta |
+| **Amazon Bedrock** (Amazon Nova Lite) | Mentor IA: retroalimentación personalizada en español | ✅ |
+| **AWS STS** | La Lambda asume un rol entre cuentas para usar Bedrock (ver nota) | ✅ |
 
 Flujo: `Navegador (Amplify) → API Gateway → Lambda → DynamoDB / Bedrock`, con logs en CloudWatch.
+
+**Cómo evita el mentor IA "inventar" problemas:** el evaluador por reglas decide la nota y el único tema del que hablará el mentor (lo que falta, una mejora opcional o una felicitación); Bedrock solo lo redacta de forma cercana. Si Bedrock no responde, la Lambda contesta con un mentor por reglas y el juego sigue funcionando.
+
+**Nota sobre la cuenta:** Bedrock aún no está habilitado en la cuenta principal (plan gratuito, caso de soporte abierto). Mientras tanto, la Lambda asume con STS un rol de mínimo privilegio en la cuenta del otro integrante, que solo permite `bedrock:InvokeModel` sobre Nova Lite. Se configura con el parámetro `BedrockRoleArn` de la plantilla (`BEDROCK_ROLE_ARN=... node backend/deploy.mjs`).
 
 El diagrama de arquitectura se agregará aquí.
