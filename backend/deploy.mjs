@@ -38,8 +38,10 @@ try {
 console.log('3/4 Subiendo código y desplegando (CloudFormation)…')
 const packaged = join(here, '.build-packaged.yaml')
 aws('cloudformation', 'package', '--template-file', join(here, 'template.yaml'), '--s3-bucket', bucket, '--output-template-file', packaged)
+// BEDROCK_ROLE_ARN (opcional): rol de otra cuenta con Bedrock. Si no se pasa, se conserva el valor anterior.
+const overrides = process.env.BEDROCK_ROLE_ARN !== undefined ? ['--parameter-overrides', `BedrockRoleArn=${process.env.BEDROCK_ROLE_ARN}`] : []
 execFileSync('aws', ['cloudformation', 'deploy', '--template-file', packaged, '--stack-name', stack,
-  '--capabilities', 'CAPABILITY_IAM', '--no-fail-on-empty-changeset', '--profile', profile, '--region', region], { stdio: 'inherit' })
+  '--capabilities', 'CAPABILITY_IAM', '--no-fail-on-empty-changeset', ...overrides, '--profile', profile, '--region', region], { stdio: 'inherit' })
 
 // 4. Guardar la URL de la API para el frontend.
 const apiUrl = aws('cloudformation', 'describe-stacks', '--stack-name', stack, '--query', "Stacks[0].Outputs[?OutputKey=='ApiUrl'].OutputValue", '--output', 'text')

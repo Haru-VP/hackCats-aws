@@ -6,6 +6,13 @@ Parameters:
     Type: String
     Default: us.amazon.nova-lite-v1:0
     Description: Modelo (o perfil de inferencia) de Amazon Bedrock para el mentor IA
+  BedrockRoleArn:
+    Type: String
+    Default: ''
+    Description: (Opcional) Rol de otra cuenta con acceso a Bedrock que la Lambda asume para llamar al modelo
+
+Conditions:
+  HasBedrockRole: !Not [!Equals [!Ref BedrockRoleArn, '']]
 
 Resources:
   # ---------- Datos: ranking por misión ----------
@@ -45,6 +52,12 @@ Resources:
                 Resource:
                   - arn:aws:bedrock:*::foundation-model/*
                   - !Sub arn:aws:bedrock:*:${AWS::AccountId}:inference-profile/*
+              - !If
+                - HasBedrockRole
+                - Effect: Allow
+                  Action: sts:AssumeRole
+                  Resource: !Ref BedrockRoleArn
+                - !Ref AWS::NoValue
 
   # ---------- Logs (CloudWatch) ----------
   ApiLogGroup:
@@ -71,6 +84,7 @@ Resources:
         Variables:
           TABLE_NAME: !Ref ScoresTable
           MODEL_ID: !Ref ModelId
+          BEDROCK_ROLE_ARN: !Ref BedrockRoleArn
 
   # ---------- API HTTP ----------
   HttpApi:

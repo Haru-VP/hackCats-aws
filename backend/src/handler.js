@@ -6,14 +6,32 @@
 // así frontend y backend usan exactamente las mismas reglas.
 import { DynamoDBClient, PutItemCommand, QueryCommand } from '@aws-sdk/client-dynamodb'
 import { BedrockRuntimeClient, ConverseCommand } from '@aws-sdk/client-bedrock-runtime'
+import { AssumeRoleCommand, STSClient } from '@aws-sdk/client-sts'
 import { MISSION_BY_ID } from './data/missions.js'
 import { SERVICE_BY_ID } from './data/services.js'
 import { evaluateLocal } from './lib/evaluate.js'
 
 const TABLE = process.env.TABLE_NAME
 const MODEL_ID = process.env.MODEL_ID
+const BEDROCK_ROLE_ARN = process.env.BEDROCK_ROLE_ARN
 const ddb = new DynamoDBClient({})
-const bedrock = new BedrockRuntimeClient({})
+const sts = new STSClient({})
+
+// Cliente de Bedrock. Si hay BEDROCK_ROLE_ARN, asume ese rol (de otra cuenta con
+// Bedrock habilitado) y reutiliza las credenciales temporales hasta que estén por vencer.
+let bedrock = BEDROCK_ROLE_ARN ? null : new BedrockRuntimeClient({})
+let bedrockExpires = Infinity
+async function getBedrock() {
+  if (bedrock && Date.now() < bedrockExpires - 5 * 60_000) return bedrock
+  const { Credentials: c } = await sts.send(
+    new AssumeRoleCommand({ RoleArn: BEDROCK_ROLE_ARN, RoleSessionName: 'arquitecto-mentor', DurationSeconds: 3600 }),
+  )
+  bedrock = new BedrockRuntimeClient({
+    credentials: { accessKeyId: c.AccessKeyId, secretAccessKey: c.SecretAccessKey, sessionToken: c.SessionToken },
+  })
+  bedrockExpires = new Date(c.Expiration).getTime()
+  return bedrock
+}
 
 const MAX_NODES = 40
 
@@ -117,7 +135,8 @@ async function askMentor(mission, nodes, edges, result) {
     },
   }
 
-  const res = await bedrock.send(
+  const client = await getBedrock()
+  const res = await client.send(
     new ConverseCommand({
       modelId: MODEL_ID,
       system: [{
