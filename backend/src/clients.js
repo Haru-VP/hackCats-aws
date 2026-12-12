@@ -25,7 +25,8 @@ async function getBedrock() {
   return bedrock
 }
 
-// Llama al modelo con un prompt de sistema y un mensaje; devuelve el texto.
+// Llama al modelo con un prompt de sistema y un mensaje.
+// Devuelve el texto y el uso real de tokens (para medir el costo).
 export async function converse({ system, user, maxTokens = 300, temperature = 0.2, timeoutMs = 8000 }) {
   const client = await getBedrock()
   const res = await client.send(
@@ -39,5 +40,8 @@ export async function converse({ system, user, maxTokens = 300, temperature = 0.
   )
   const text = res.output?.message?.content?.map((c) => c.text).join('').trim()
   if (!text) throw new Error('Respuesta vacía del modelo')
-  return text
+  return {
+    text,
+    usage: { input: res.usage?.inputTokens ?? 0, output: res.usage?.outputTokens ?? 0, bedrockMs: res.metrics?.latencyMs ?? 0 },
+  }
 }

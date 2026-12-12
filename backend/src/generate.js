@@ -146,10 +146,11 @@ export function buildMission(raw, nivel) {
 export async function generateMission(nivel, attempts = 2) {
   const spec = NIVELES[nivel]
   let lastError
+  const tokens = { input: 0, output: 0 } // incluye los intentos fallidos: también cuestan
   for (let i = 1; i <= attempts; i++) {
     const negocio = NEGOCIOS[Math.floor(Math.random() * NEGOCIOS.length)]
     try {
-      const text = await converse({
+      const { text, usage } = await converse({
         system: SYSTEM,
         user:
           `Crea una misión de nivel ${nivel} para este negocio: ${negocio}. ` +
@@ -159,11 +160,15 @@ export async function generateMission(nivel, attempts = 2) {
         temperature: 0.7,
         timeoutMs: 12000,
       })
-      return { mission: buildMission(parseJson(text), nivel), intentos: i }
+      tokens.input += usage.input
+      tokens.output += usage.output
+      return { mission: buildMission(parseJson(text), nivel), intentos: i, tokens }
     } catch (err) {
       lastError = err
       console.warn(`Intento ${i} de generar misión falló:`, err.message)
     }
   }
+  lastError.tokens = tokens
+  lastError.intentos = attempts
   throw lastError
 }

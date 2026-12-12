@@ -224,7 +224,7 @@ Versiones en imagen (para presentaciones y el video): [`docs/arquitectura.png`](
 | **Amazon API Gateway** (HTTP API) | API del juego: `POST /evaluate`, `GET /ranking`, `POST /missions/generate`, `GET /missions`, `GET /health` | ✅ |
 | **AWS Lambda** (Node.js 22, arm64) | Evalúa el diseño en el servidor (el ranking no se puede falsear desde el navegador) y llama al mentor | ✅ |
 | **Amazon DynamoDB** (on-demand) | Ranking por misión (solo el mejor puntaje de cada jugador), misiones generadas por IA y límite de generaciones por hora (con TTL) | ✅ |
-| **Amazon CloudWatch** | Logs con 14 días de retención, métrica por evaluación y alarma de errores | ✅ |
+| **Amazon CloudWatch** | Logs estructurados (14 días), dashboard de métricas en vivo y alarma de errores | ✅ |
 | **AWS CloudFormation** | Toda la infraestructura como código (`backend/template.yaml`) | ✅ |
 | **Amazon S3** | Artefactos de despliegue | ✅ |
 | **AWS IAM** | Rol de mínimo privilegio para la Lambda | ✅ |
@@ -242,3 +242,35 @@ Versiones en imagen (para presentaciones y el video): [`docs/arquitectura.png`](
 **Cómo evita el mentor IA "inventar" problemas:** el evaluador por reglas decide la nota y el único tema del que hablará el mentor (lo que falta, una mejora opcional o una felicitación); Bedrock solo lo redacta de forma cercana. Si Bedrock no responde, la Lambda contesta con un mentor por reglas y el juego sigue funcionando.
 
 **Nota sobre la cuenta:** Bedrock aún no está habilitado en la cuenta principal (plan gratuito, caso de soporte abierto). Mientras tanto, la Lambda asume con STS un rol de mínimo privilegio en la cuenta del otro integrante, que solo permite `bedrock:InvokeModel` sobre Nova Lite. Se configura con el parámetro `BedrockRoleArn` de la plantilla (`BEDROCK_ROLE_ARN=... node backend/deploy.mjs`).
+
+---
+
+## 📊 Métricas reales (medidas el 12 de diciembre de 2026)
+
+Medidas con tráfico de prueba contra la API desplegada: 40 evaluaciones (30 secuenciales y 10 simultáneas) sobre las 3 misiones, con diseños buenos, parciales y malos, más 3 misiones generadas. Los tokens y tiempos internos salen de los logs estructurados de la Lambda (CloudWatch Logs Insights); la latencia total se midió desde fuera de AWS, en una conexión doméstica.
+
+**Rendimiento**
+
+| Métrica | Valor |
+|---|---|
+| Evaluación con mentor IA: respuesta completa al jugador | **p50 1,0 s** · p95 1,9 s |
+| Evaluación: tiempo dentro de la Lambda | p50 0,94 s · p95 1,74 s (de ellos, ~0,89 s son Bedrock) |
+| 10 evaluaciones simultáneas | p50 2,6 s: incluye arranques en frío de instancias nuevas (~0,37 s de inicio + credenciales STS) |
+| Generar una misión nueva con IA | **2,4 – 3,1 s**, validación incluida; las 3 de prueba salieron válidas al primer intento |
+| Respuestas del mentor que vinieron de la IA | 40 de 40 (el respaldo por reglas no fue necesario) |
+| Errores | 0 |
+| Memoria máxima de la Lambda | 115 MB de 256 MB asignados |
+
+**Costo por uso** (precios de lista en us-east-2, sin contar el nivel gratuito)
+
+| Operación | Tokens promedio (entrada / salida) | Costo aprox. |
+|---|---|---|
+| 1 evaluación con mentor IA | 479 / 83 | **≈ 0,000055 USD**: unos **5,5 centavos por 1.000 evaluaciones** |
+| 1 misión nueva generada por IA | 1.267 / 566 | ≈ 0,00022 USD: unos **22 centavos por 1.000 misiones** |
+| Juego sin jugadores | | **≈ 0 USD**: todo es serverless y on-demand (no hay servidores encendidos 24/7) |
+
+Desglose de una evaluación: Bedrock Nova Lite (0,06 USD/M tokens de entrada, 0,24 USD/M de salida) ≈ 0,0000486 · Lambda arm64 256 MB, ~1 s ≈ 0,0000035 · API Gateway HTTP, DynamoDB on-demand y logs ≈ 0,0000024. El 88 % del costo es la IA, y por eso la nota y el tema del mentor se calculan con reglas y Bedrock solo redacta 3 frases.
+
+Comparación: una sola instancia EC2 `t4g.small` encendida todo el mes (~12 USD de precio de lista) cuesta lo mismo que **~220.000 evaluaciones con IA** en este backend, que además escala solo con la demanda.
+
+**Dashboard en vivo:** CloudWatch → Dashboards → `arquitecto-en-apuros` (peticiones, errores, duración p50/p95, tokens y misiones generadas por nivel). Se crea con la plantilla de CloudFormation.

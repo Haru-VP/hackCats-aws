@@ -51,11 +51,16 @@ async function generateRoute(event) {
     generated = await generateMission(nivel)
   } catch (err) {
     console.error('No se pudo generar una misión válida:', err.name, err.message)
+    const t = err.tokens ?? { input: 0, output: 0 }
+    console.log(JSON.stringify({ metric: 'generate', ok: 0, nivel, intentos: err.intentos ?? 0, ms: Date.now() - started, inputTokens: t.input, outputTokens: t.output }))
     throw new BadRequest('La IA no logró crear una misión válida esta vez. Intenta de nuevo.', 503)
   }
-  const { mission, intentos } = generated
+  const { mission, intentos, tokens } = generated
   await saveAiMission(mission)
-  console.log(JSON.stringify({ metric: 'generate', missionId: mission.id, nivel, intentos, ms: Date.now() - started }))
+  console.log(JSON.stringify({
+    metric: 'generate', ok: 1, missionId: mission.id, nivel, intentos, ms: Date.now() - started,
+    inputTokens: tokens.input, outputTokens: tokens.output,
+  }))
   return json(201, { mission: publicMission(mission) })
 }
 
@@ -102,14 +107,18 @@ async function evaluateRoute(event) {
   const started = Date.now()
   let mentor = null
   let fuente = 'reglas'
+  let usage = { input: 0, output: 0, bedrockMs: 0 }
   try {
-    mentor = await askMentor(mission, nodes, edges, result)
+    ;({ text: mentor, usage } = await askMentor(mission, nodes, edges, result))
     fuente = 'ia'
   } catch (err) {
     console.warn('Bedrock no disponible, uso mentor por reglas:', err.name, err.message)
     mentor = ruleMentor(result)
   }
-  console.log(JSON.stringify({ metric: 'evaluate', missionId: mission.id, score: result.score, fuente, ms: Date.now() - started }))
+  console.log(JSON.stringify({
+    metric: 'evaluate', missionId: mission.id, score: result.score, fuente, ms: Date.now() - started,
+    inputTokens: usage.input, outputTokens: usage.output, bedrockMs: usage.bedrockMs,
+  }))
 
   const player = cleanPlayer(body.player)
   if (player) await saveScore(mission.id, player, result)
@@ -147,7 +156,7 @@ async function askMentor(mission, nodes, edges, result) {
     enfoque: focus,
   }
 
-  const text = await converse({
+  const { text, usage } = await converse({
     system:
           'Eres un mentor de arquitectura en AWS, amable y claro, para principiantes que hablan español. ' +
           'Responde en español neutro, en exactamente 3 frases, sin markdown ni listas. ' +
@@ -161,9 +170,10 @@ async function askMentor(mission, nodes, edges, result) {
           'Escribe como un mentor que conversa: nunca uses etiquetas como "Enfoque:", "Frase 1:" o "Consejo:".',
     user: JSON.stringify(context),
   })
-  return text
+  const clean = text
     .replace(/(^|[.!?]\s+)(?:enfoque|frase \d|un consejo|consejo)\s*:\s*(\p{L})/giu, (_, pre, ch) => pre + ch.toUpperCase())
     .trim()
+  return { text: clean, usage }
 }
 
 // Retroalimentación de respaldo cuando Bedrock no responde.

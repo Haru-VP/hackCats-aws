@@ -141,7 +141,38 @@ Resources:
       ComparisonOperator: GreaterThanOrEqualToThreshold
       TreatMissingData: notBreaching
 
+  # ---------- Dashboard de métricas (CloudWatch) ----------
+  MetricsDashboard:
+    Type: AWS::CloudWatch::Dashboard
+    Properties:
+      DashboardName: arquitecto-en-apuros
+      DashboardBody: !Sub |
+        {
+          "widgets": [
+            { "type": "text", "x": 0, "y": 0, "width": 24, "height": 2,
+              "properties": { "markdown": "# Arquitecto en Apuros · métricas en vivo\nAPI Gateway → Lambda → DynamoDB / Bedrock (Nova Lite). Los datos de IA salen de los logs estructurados de la Lambda." } },
+            { "type": "metric", "x": 0, "y": 2, "width": 8, "height": 6,
+              "properties": { "title": "Peticiones y errores (API)", "region": "${AWS::Region}", "stat": "Sum", "period": 300,
+                "metrics": [ [ "AWS/ApiGateway", "Count", "ApiId", "${HttpApi}" ], [ ".", "4xx", ".", "." ], [ ".", "5xx", ".", "." ] ] } },
+            { "type": "metric", "x": 8, "y": 2, "width": 8, "height": 6,
+              "properties": { "title": "Duración de la Lambda (ms)", "region": "${AWS::Region}", "period": 300,
+                "metrics": [ [ "AWS/Lambda", "Duration", "FunctionName", "${ApiFunction}", { "stat": "p50", "label": "p50" } ],
+                             [ "...", { "stat": "p95", "label": "p95" } ] ] } },
+            { "type": "metric", "x": 16, "y": 2, "width": 8, "height": 6,
+              "properties": { "title": "Invocaciones, errores y throttling (Lambda)", "region": "${AWS::Region}", "stat": "Sum", "period": 300,
+                "metrics": [ [ "AWS/Lambda", "Invocations", "FunctionName", "${ApiFunction}" ], [ ".", "Errors", ".", "." ], [ ".", "Throttles", ".", "." ] ] } },
+            { "type": "log", "x": 0, "y": 8, "width": 12, "height": 6,
+              "properties": { "title": "Evaluaciones: latencia y tokens", "region": "${AWS::Region}", "view": "table",
+                "query": "SOURCE '${ApiLogGroup}' | filter metric = 'evaluate' | stats count(*) as evaluaciones, pct(ms, 50) as p50_ms, pct(ms, 95) as p95_ms, avg(inputTokens) as tokens_entrada, avg(outputTokens) as tokens_salida by fuente" } },
+            { "type": "log", "x": 12, "y": 8, "width": 12, "height": 6,
+              "properties": { "title": "Misiones generadas por IA", "region": "${AWS::Region}", "view": "table",
+                "query": "SOURCE '${ApiLogGroup}' | filter metric = 'generate' and ispresent(ok) | stats count(*) as intentos_http, sum(ok) as exitosas, avg(intentos) as intentos_ia, pct(ms, 50) as p50_ms, pct(ms, 95) as p95_ms, avg(inputTokens) as tokens_entrada, avg(outputTokens) as tokens_salida by nivel" } }
+          ]
+        }
+
 Outputs:
+  DashboardUrl:
+    Value: !Sub https://${AWS::Region}.console.aws.amazon.com/cloudwatch/home?region=${AWS::Region}#dashboards/dashboard/arquitecto-en-apuros
   ApiUrl:
     Value: !Sub https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com
   TableName:
