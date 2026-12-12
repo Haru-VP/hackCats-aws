@@ -4,7 +4,7 @@ function Check({ item }) {
       <span className="mark">{item.ok ? '✔' : '✖'}</span>
       <span>
         {item.texto}
-        {!item.ok && item.pista && <small className="hint">💡 {item.pista}</small>}
+        {!item.ok && item.pista && <details className="hint"><summary>Ver explicación</summary>{item.pista}</details>}
       </span>
     </li>
   )

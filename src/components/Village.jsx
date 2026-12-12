@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { createVillage } from './villageScene.js'
 import './village.css'
+import SoundButton from './SoundButton.jsx'
+import { play } from '../lib/sound.js'
 
 export default function Village({ mission, onExit, onWork, victory, onNext }) {
   const store = mission.id === 'tienda'
@@ -20,7 +22,10 @@ export default function Village({ mission, onExit, onWork, victory, onNext }) {
 
   useEffect(() => {
     try {
-      scene.current = createVillage(canvas.current, setNear, onWork, () => setCelebrated(true), store)
+      scene.current = createVillage(canvas.current, setNear, onWork, () => {
+        setCelebrated(true)
+        play('success')
+      }, store)
     } catch (error) {
       console.error(error)
       const fallback = requestAnimationFrame(() => setFailed(true))
@@ -56,6 +61,7 @@ export default function Village({ mission, onExit, onWork, victory, onNext }) {
       <canvas ref={canvas} aria-label={victory ? 'Doña Rosa celebra tu solución' : `${shop}. Camina con WASD, las flechas o tocando el suelo.`} />
       <header>
         <button className="btn" onClick={onExit}>← Misiones</button>
+        <SoundButton />
         {walking && !store && <button className="btn" onClick={() => {
           setAnswer('')
           if (tutorial) finishLesson()
@@ -115,7 +121,10 @@ export default function Village({ mission, onExit, onWork, victory, onNext }) {
           </>}
           <div className="choices">
             <button className="btn ghost" onClick={() => setStep('client')}>Ahora no</button>
-            <button className="btn primary" onClick={() => setStep('work')}>Aceptar misión →</button>
+            <button className="btn primary" onClick={() => {
+              play('accept')
+              setStep('work')
+            }}>Aceptar misión →</button>
           </div>
         </section>
       ) : <p className="quest">Preparando tu computadora…</p>}

@@ -8,8 +8,13 @@ import { MISSIONS } from './data/missions.js'
 import { SERVICE_BY_ID } from './data/services.js'
 import { getGuide } from './lib/guide.js'
 import { evaluate } from './lib/mentor.js'
+import { testOrder } from './lib/order.js'
+import { play } from './lib/sound.js'
+import SoundButton from './components/SoundButton.jsx'
+import { KnowledgeCheck, LearningReport } from './components/KnowledgeCheck.jsx'
 
 const PROGRESS_KEY = 'arquitecto-progreso'
+const LEARNING_KEY = 'paso-firme-aprendizaje'
 const Village = lazy(() => import('./components/Village.jsx'))
 const loadProgress = () => {
   try {
@@ -32,27 +37,55 @@ const storefronts = {
   clinica: 'Clínica Sonrisas',
 }
 
+function loadCheck() {
+  try {
+    return JSON.parse(localStorage.getItem(LEARNING_KEY))
+  } catch {
+    return null
+  }
+}
+
 function Menu({ progress, onPlay }) {
+  const [lastCheck, setLastCheck] = useState(loadCheck)
+  const [reviewing, setReviewing] = useState(false)
+  const [now] = useState(Date.now)
+  const due = lastCheck && !lastCheck.review && now >= lastCheck.completedAt + 86400000
   const stars = MISSIONS.reduce((total, m) => total + (progress[m.id]?.estrellas ?? 0), 0)
+  if (reviewing && lastCheck.review) {
+    return <LearningReport record={lastCheck} onExit={() => setReviewing(false)} />
+  }
+  if (reviewing) return <KnowledgeCheck phase="review" onComplete={answers => {
+    const record = { ...lastCheck, review: answers }
+    localStorage.setItem(LEARNING_KEY, JSON.stringify(record))
+    setLastCheck(record)
+  }} />
   return (
     <main className="menu">
       <div className="status">
         <strong><span className="cube" aria-hidden="true" />HackCats</strong>
+        <SoundButton />
         <span aria-label="Estrellas obtenidas">★ <b>{stars}</b> / {MISSIONS.length * 3}</span>
       </div>
       <header className="hero">
         <h1>Arquitecto <em>en Apuros</em></h1>
         <p>Elige una misión y conecta servicios de AWS sin salirte del presupuesto.</p>
+        {due && <button className="btn primary review" onClick={() => setReviewing(true)}>
+          ¿Qué recuerdas de Paso Firme? · 2 preguntas
+        </button>}
       </header>
       <div className="missions">
         {MISSIONS.map((m) => (
           <button key={m.id} className="mission-card" onClick={() => onPlay(m)}>
             <span className={`scene ${m.id}`}>
-              <span className="mission-level">Nivel {m.nivel}</span>
+              <span className="mission-level">Nivel {m.nivel} · {m.dificultad}</span>
             </span>
             <span className="mission-client">{storefronts[m.id] ?? m.cliente}</span>
             <strong>{m.titulo}</strong>
             <Stars n={progress[m.id]?.estrellas ?? 0} />
+            {m.id === 'tienda' && lastCheck && <span className="last-check">
+              Antes {lastCheck.before}/2 · Después {lastCheck.after}/2
+              {lastCheck.review ? ` · Repaso ${lastCheck.review.filter(Boolean).length}/2` : ' · Repaso en 24 h'}
+            </span>}
             <span className="mission-meta">
               <span>Presupuesto <b>${m.presupuesto} USD/mes</b></span>
               <span className="play">{m.nivel <= 2 ? 'Explorar' : progress[m.id] ? 'Reintentar' : 'Jugar'} →</span>
@@ -72,11 +105,22 @@ function Game({ mission, onExit, onNext, hasNext, onResult }) {
   const [result, setResult] = useState(null)
   const [loading, setLoading] = useState(false)
   const [briefOpen, setBriefOpen] = useState(false)
-  const guide = getGuide(mission, nodes, edges, selected)
+  const tutorial = mission.id === 'panaderia'
+  const store = mission.id === 'tienda'
+  const guide = tutorial ? getGuide(nodes, edges, selected) : {}
+  const [phase, setPhase] = useState(store ? 'before' : 'board')
+  const [baseline, setBaseline] = useState(0)
+  const [report, setReport] = useState(null)
+  const [hints, setHints] = useState(0)
+  const [attempts, setAttempts] = useState(0)
+  const [tests, setTests] = useState(0)
+  const [trial, setTrial] = useState(null)
+  const currentTrial = trial?.nodes === nodes && trial?.edges === edges ? trial : null
 
   const cost = nodes.reduce((s, n) => s + SERVICE_BY_ID[n.serviceId].cost, 0)
 
   function addNode(serviceId, pos) {
+    play('add')
     const width = stage.current.clientWidth
     const gap = width < 540 ? Math.max(26, Math.min(38, width - 2 * NODE_W - 40)) : 80
     const columns = Math.min(3, Math.max(1, Math.floor((width + gap - 40) / (NODE_W + gap))))
@@ -94,22 +138,50 @@ function Game({ mission, onExit, onNext, hasNext, onResult }) {
   }
 
   async function check() {
+    setAttempts(value => value + 1)
     setSelected(null)
     setLoading(true)
     const r = await evaluate(mission, nodes, edges)
+    play(r.aprobado ? 'success' : 'retry')
     setLoading(false)
     setResult(r)
     onResult(mission.id, r)
   }
+
+  function sendOrder() {
+    const order = testOrder(mission, nodes, edges)
+    setTests(value => value + 1)
+    setTrial({ ...order, nodes, edges })
+    play(order.delivered ? 'success' : 'retry')
+  }
+
+  function completeCheck(answers) {
+    const correct = answers.filter(Boolean).length
+    if (phase === 'before') {
+      setBaseline(correct)
+      setPhase('board')
+      return
+    }
+    const record = { before: baseline, after: correct, answers, attempts, hints, tests, completedAt: Date.now() }
+    setReport(record)
+    localStorage.setItem(LEARNING_KEY, JSON.stringify(record))
+    setPhase('report')
+  }
+
+  if (phase === 'before' || phase === 'after') {
+    return <KnowledgeCheck phase={phase} onComplete={completeCheck} />
+  }
+  if (phase === 'report') return <LearningReport record={report} onExit={onExit} onNext={() => onNext(result)} />
 
   return (
     <div className="game">
       <header className="topbar">
         <button className="btn ghost" onClick={onExit}>← Misiones</button>
         <div className="topbar-title">
-          <span>{mission.emoji} Nivel {mission.nivel}</span>
+          <span>{mission.emoji} {mission.nivel} · {mission.dificultad}</span>
           <strong>{mission.titulo}</strong>
         </div>
+        <SoundButton />
         <button className="btn ghost" onClick={() => setBriefOpen((o) => !o)}>
           {briefOpen ? 'Ocultar encargo' : 'Ver encargo'}
         </button>
@@ -119,7 +191,7 @@ function Game({ mission, onExit, onNext, hasNext, onResult }) {
         <Palette onAdd={addNode} mission={mission} suggested={guide.service?.id} />
 
         <div className="stage" ref={stage}>
-          <section className="guide" aria-live="polite">
+          {tutorial ? <section className="guide" aria-live="polite">
             <div>
               <small>Guía · {guide.count}/{guide.total} pasos</small>
               <h2>{guide.title}</h2>
@@ -128,7 +200,27 @@ function Game({ mission, onExit, onNext, hasNext, onResult }) {
             {guide.service && <button className="btn primary" onClick={() => addNode(guide.service.id)}>
               + {guide.service.name} · ${guide.service.cost}
             </button>}
-          </section>
+          </section> : <section className="guide challenge" aria-live="polite">
+            <div>
+              <h2>{store ? 'Que no se pierda ningún pedido' : 'Que nadie olvide su cita'}</h2>
+              <p>{store ? 'Recibe pedidos en la web, guárdalos y confirma la compra por correo.' : 'Protege las citas y envía un recordatorio un día antes.'}</p>
+              {hints > 0 && <p className="clue">{mission.pistas[hints - 1]}</p>}
+              {currentTrial && <div className="receipt" key={tests}>
+                <b>Pedido de prueba #{tests}</b>
+                <ol>{currentTrial.stages.map(stage => <li key={stage.label} className={stage.ok ? 'passed' : ''}>
+                  {stage.ok ? '✓' : '○'} {stage.label}
+                </li>)}</ol>
+                <p>{currentTrial.message}</p>
+              </div>}
+            </div>
+            <div className="challenge-actions">
+              {store && <button className="btn primary" onClick={sendOrder}>Probar pedido</button>}
+              {mission.pistas && <button className="btn" disabled={hints === mission.pistas.length}
+                onClick={() => { play('tap'); setHints(hints + 1) }}>
+                Pista {hints}/{mission.pistas.length}
+              </button>}
+            </div>
+          </section>}
           {briefOpen && (
             <section className="brief">
               <p className="brief-client">📨 Encargo de <strong>{mission.cliente}</strong></p>
@@ -169,12 +261,12 @@ function Game({ mission, onExit, onNext, hasNext, onResult }) {
       {result && (
         <ResultPanel
           result={result}
-          pendingStep={guide.ready ? null : guide.title}
-          nextLabel={mission.id === 'panaderia' ? 'Mostrarle a Doña Rosa' : 'Siguiente misión'}
+          pendingStep={tutorial && !guide.ready ? guide.title : null}
+          nextLabel={tutorial ? 'Mostrarle a Doña Rosa' : 'Reto final · 2 preguntas'}
           hasNext={hasNext}
           onClose={() => setResult(null)}
           onMenu={onExit}
-          onNext={() => onNext(result)}
+          onNext={() => store ? setPhase('after') : onNext(result)}
         />
       )}
     </div>
@@ -212,6 +304,7 @@ export default function App() {
     </Suspense>
   )
   if (!mission) return <Menu progress={progress} onPlay={m => {
+    play('accept')
     if (m.nivel <= 2) setVillage({ mission: m })
     else setMission(m)
   }} />

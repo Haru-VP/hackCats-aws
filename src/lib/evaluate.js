@@ -1,4 +1,5 @@
 import { SERVICE_BY_ID } from '../data/services.js'
+import { testOrder } from './order.js'
 
 const ALWAYS_ON = new Set(['ec2', 'rds', 'elb'])
 
@@ -26,7 +27,7 @@ export function evaluateLocal(mission, nodes, edges) {
   const ratio = (list) => (list.length ? list.filter((x) => x.ok).length / list.length : 1)
   const reqWeight = mission.flujos.length ? 50 : 75
   const flowWeight = mission.flujos.length ? 25 : 0
-  const score = Math.round(
+  const points = Math.round(
     reqWeight * ratio(requisitos) + flowWeight * ratio(flujos) + 15 * costRatio + 10 * ratio(bonus),
   )
 
@@ -50,6 +51,13 @@ export function evaluateLocal(mission, nodes, edges) {
   const sobrantes = [...present].filter((id) => !useful.has(id)).map((id) => SERVICE_BY_ID[id].name)
 
   const consejos = []
+  const order = mission.id === 'tienda' ? testOrder(mission, nodes, edges) : null
+  const missingOrigin = mission.id === 'panaderia' && !present.has('amplify') && !linked(['s3'], ['cloudfront'])
+  if (missingOrigin) consejos.push('Usa un alojamiento con distribución integrada o conecta el origen de las fotos a la CDN.')
+  if (order && !order.delivered) consejos.push(order.message)
+  const incomplete = missingOrigin || (order && !order.delivered) || flujos.some(flow => !flow.ok)
+  if (incomplete) consejos.push('Mientras falte una conexión esencial, la nota máxima es 69. Completa el recorrido para aprobar.')
+  const score = incomplete ? Math.min(points, 69) : points
   if (present.has('ec2') && present.has('lambda')) consejos.push('Tienes EC2 y Lambda: probablemente uno sobra.')
   else if (present.has('ec2')) consejos.push('EC2 está encendido 24/7 aunque no haya visitas. Para tráfico con picos, Lambda suele ser más barato.')
   if (present.has('rds')) consejos.push('RDS es potente pero cuesta desde el primer minuto. Para datos simples, DynamoDB es serverless y casi gratis a esta escala.')

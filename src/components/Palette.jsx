@@ -3,14 +3,19 @@ import { CATEGORIES, SERVICES } from '../data/services.js'
 
 export default function Palette({ onAdd, mission, suggested }) {
   const [all, setAll] = useState(false)
+  const [query, setQuery] = useState('')
+  const tutorial = mission.id === 'panaderia'
   const relevant = new Set([...mission.requisitos, ...mission.bonus].flatMap(r => r.anyOf))
-  const visible = SERVICES.filter(s => all || relevant.has(s.id))
+  const visible = SERVICES.filter(s => tutorial ? all || relevant.has(s.id) :
+    [s.name, s.abbr, s.desc, CATEGORIES[s.category].label].join(' ').toLowerCase().includes(query.trim().toLowerCase()))
   return (
-    <aside className="palette">
+    <aside className={tutorial ? 'palette' : 'palette independent'}>
       <h2>Servicios AWS</h2>
-      <button className="btn catalog" onClick={() => setAll(!all)}>
+      {tutorial ? <button className="btn catalog" onClick={() => setAll(!all)}>
         {all ? 'Ver sugeridos' : 'Ver todos (' + SERVICES.length + ')'}
-      </button>
+      </button> : <input type="search" className="catalog" aria-label="Buscar servicios"
+        placeholder="Buscar servicios" value={query} onChange={event => setQuery(event.target.value)} />}
+      {!visible.length && <p>Sin resultados. Prueba otra palabra.</p>}
       {Object.entries(CATEGORIES).filter(([id]) => visible.some(s => s.category === id)).map(([catId, cat]) => (
         <section key={catId}>
           <h3 style={{ color: `var(--cat-${catId}, ${cat.color})` }}>{cat.label}</h3>

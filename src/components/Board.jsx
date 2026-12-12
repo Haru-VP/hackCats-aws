@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { CATEGORIES, SERVICE_BY_ID } from '../data/services.js'
+import { play } from '../lib/sound.js'
 
 export const NODE_W = 140
 export const NODE_H = 96
@@ -40,6 +41,7 @@ export default function Board({ nodes, setNodes, edges, setEdges, selected, setS
   })
 
   function removeNode(uid) {
+    play('remove')
     setNodes((ns) => ns.filter((n) => n.uid !== uid))
     setEdges((es) => es.filter((e) => e.from !== uid && e.to !== uid))
     setSelected(null)
@@ -51,12 +53,14 @@ export default function Board({ nodes, setNodes, edges, setEdges, selected, setS
         (e) => (e.from === selected && e.to === uid) || (e.from === uid && e.to === selected),
       )
       if (!exists) {
+        play('link')
         const reverse = guide.pair?.[1] === selected && guide.pair[0] === uid
         const edge = reverse ? { from: uid, to: selected } : { from: selected, to: uid }
         setEdges(es => [...es, edge])
       }
       setSelected(null)
     } else {
+      play('tap')
       setSelected(selected === uid ? null : uid)
     }
   }
@@ -133,7 +137,10 @@ export default function Board({ nodes, setNodes, edges, setEdges, selected, setS
             const p = edgePoints(a, b)
             return (
               <g key={`${e.from}-${e.to}`} className="edge" onPointerDown={(ev) => ev.stopPropagation()}
-                onClick={() => setEdges((es) => es.filter((x) => x !== e))}>
+                onClick={() => {
+                  play('remove')
+                  setEdges(es => es.filter(x => x !== e))
+                }}>
                 <title>Clic para borrar la conexión</title>
                 <line {...p} className="edge-hit" />
                 <line {...p} className="edge-line" markerEnd="url(#arrow)" />

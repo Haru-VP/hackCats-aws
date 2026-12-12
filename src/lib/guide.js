@@ -1,7 +1,7 @@
 import { SERVICE_BY_ID } from '../data/services.js'
 
 // Una ruta sugerida. También se admiten las alternativas de cada misión.
-export function getGuide(mission, nodes, edges, selected) {
+export function getGuide(nodes, edges, selected) {
   const find = ids => nodes.find(node => ids.includes(node.serviceId))
   const name = node => SERVICE_BY_ID[node.serviceId].name
   const steps = []
@@ -17,26 +17,9 @@ export function getGuide(mission, nodes, edges, selected) {
     steps.push({ done, from, to, why })
   }
 
-  if (mission.id === 'panaderia') {
-    add(['s3', 'amplify'], 'Guarda el menú y las fotos de los roscones en S3.')
-    add(['cloudfront', 'amplify'], 'CloudFront distribuye copias para atender muchas visitas a la vez.')
-    if (!find(['amplify'])) link(['s3'], ['cloudfront'], 'CloudFront necesita saber dónde buscar las fotos originales.')
-  } else {
-    const introduced = new Set()
-    const flows = [...mission.flujos]
-    if (mission.id === 'tienda') {
-      flows.unshift({ a: ['amplify', 's3'], b: ['apigw'], texto: 'La web envía el pedido a la API.' })
-    }
-    for (const requirement of mission.requisitos) {
-      add(requirement.anyOf, requirement.texto)
-      requirement.anyOf.forEach(id => introduced.add(id))
-      for (const flow of flows) {
-        if (!flow.a.some(id => introduced.has(id)) || !flow.b.some(id => introduced.has(id))) continue
-        if (![...flow.a, ...flow.b].some(id => requirement.anyOf.includes(id))) continue
-        link(flow.a, flow.b, flow.texto)
-      }
-    }
-  }
+  add(['s3', 'amplify'], 'Guarda el menú y las fotos de los roscones en S3.')
+  add(['cloudfront', 'amplify'], 'CloudFront distribuye copias para atender muchas visitas a la vez.')
+  if (!find(['amplify'])) link(['s3'], ['cloudfront'], 'CloudFront necesita saber dónde buscar las fotos originales.')
 
   const pending = steps.find(step => !step.done)
   const progress = { count: steps.filter(s => s.done).length, total: steps.length }

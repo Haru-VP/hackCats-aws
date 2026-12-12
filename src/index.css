@@ -102,6 +102,34 @@ h1, h2, h3, p { margin: 0; }
 
 /* ---------- Juego ---------- */
 .game { height: 100dvh; display: flex; flex-direction: column; }
+.status .sound { margin-left: auto; margin-right: 12px; }
+.sound { padding: 7px 10px; }
+.last-check { padding: 0 20px 14px; color: var(--cyan); font-size: .9rem; }
+.hero .review { margin-top: 16px; }
+.assessment {
+  min-height: 100dvh; display: grid; place-items: center; padding: 20px;
+  background: radial-gradient(#37546c 1px, transparent 1px) center / 24px 24px;
+}
+.quiz {
+  width: min(100%, 580px); padding: clamp(18px, 4vw, 34px);
+  background: var(--panel); border: 2px solid var(--line); border-radius: 24px;
+  box-shadow: 0 8px #081525; display: grid; gap: 14px;
+}
+.quiz header { color: var(--accent); display: flex; align-items: center; justify-content: space-between; }
+.quiz h2 { font: 800 clamp(1.35rem, 3vw, 1.75rem)/1.22 'Baloo 2 Variable', sans-serif; }
+.quiz p { color: var(--muted); line-height: 1.5; }
+.quiz b { color: var(--cyan); }
+.quiz > .btn { min-height: 48px; font-weight: 800; }
+.quiz > .btn:hover { border-color: var(--accent); }
+.challenge { max-height: 38dvh; overflow-y: auto; }
+.challenge-actions { display: flex; flex-wrap: wrap; gap: 8px; flex: none; max-width: 180px; }
+.challenge-actions button { width: 100%; }
+.challenge .clue { margin-top: 6px; color: var(--accent); }
+.receipt { border-top: 1px dashed var(--muted); margin-top: 10px; padding-top: 8px; }
+.receipt ol { display: flex; flex-wrap: wrap; list-style: none; padding: 0; gap: 4px 14px; margin: 5px 0; font-size: .87rem; }
+.receipt .passed { color: var(--ok); }
+.palette input { width: 100%; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 12px; font: inherit; }
+.hint summary { cursor: pointer; color: var(--cyan); }
 .topbar { display: flex; align-items: center; gap: 16px; padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--panel); }
 .topbar-title { flex: 1; display: flex; flex-direction: column; }
 .topbar-title span { font-size: .8rem; color: var(--accent); }
@@ -212,6 +240,13 @@ h1, h2, h3, p { margin: 0; }
 .brief { max-height: 32dvh; overflow: auto; }
 .stage { min-height: 0; }
 @media (max-width: 760px) {
+  .palette input { width: 155px; flex: none; }
+  .independent .palette-item { width: 275px; }
+  .independent .palette-desc { display: block; font-size: .8rem; }
+  .challenge-actions { max-width: 100%; }
+  .challenge-actions button { width: auto; }
+  .guide.challenge { align-items: start; }
+  .topbar-title span { font-size: .72rem; }
   .topbar, .toolbar, .result-actions { padding: 8px; gap: 6px; font-size: .8rem; }
   .btn { padding: 7px; }
   .toolbar { flex-wrap: wrap; }
