@@ -1,159 +1,54 @@
 # 🏗️ Arquitecto en Apuros
 
-Juego web, en español y gratuito, para aprender a diseñar soluciones en AWS. Cada nivel es el encargo de un negocio con un problema real (una panadería que se cae en diciembre, una tienda que anota pedidos en un cuaderno, una clínica que pierde citas). El jugador arma la arquitectura conectando servicios de AWS y un **mentor con IA (Amazon Bedrock)** evalúa el diseño: nota, costo mensual estimado, pilares Well-Architected y consejos.
+**Aprende a diseñar en AWS resolviendo los problemas de negocios reales, con un mentor de IA que te explica en español qué hiciste bien y qué mejorar.**
+
+🎮 **Juega aquí:** https://main.dufi3waung5se.amplifyapp.com  ·  🎥 **Video:** _[enlace al video]_  ·  🏗️ [Arquitectura](#arquitectura)  ·  📊 [Métricas](#metricas)
 
 Proyecto para el **Hackathon AWS desde Cero** (Código Facilito + AWS).
-**Entrega: 14 de diciembre de 2026, 23:59 (UTC-6).**
 
 ---
 
-## 👥 Equipo y responsabilidades
+## 🎯 El problema
 
-| Integrante | Rol | Se encarga de |
-|---|---|---|
-| _[nombre]_ | **AWS / backend** | Lambda, Bedrock (mentor IA), API Gateway, DynamoDB (progreso y ranking), S3, CloudWatch, despliegue en Amplify, diagrama de arquitectura |
-| _[nombre]_ | **Diseño y frontend 3D** | Pasar el tablero y las pantallas a 3D, experiencia visual y de juego |
-| Ambos | | Misiones nuevas, README final, video de 5 minutos |
+Aprender a diseñar en la nube tiene tres barreras para quien empieza en Latinoamérica:
 
+- **La teoría no alcanza.** Se puede memorizar qué hace Lambda o DynamoDB y, aun así, no saber cuál elegir cuando un negocio tiene un problema concreto.
+- **Practicar en una cuenta real da miedo.** Requiere tarjeta, verificación y el riesgo de dejar algo encendido que genere cobros. Lo vivimos en este mismo hackathon: una cuenta nueva puede tener servicios bloqueados durante días.
+- **Gran parte del material está en inglés** y casi nunca habla de costos, aunque elegir mal un servicio es lo que más le cuesta a un negocio pequeño.
 
----
+## 💡 La solución
 
-## 📍 Estado actual (12 de diciembre)
+Un juego web, **gratis, en español y sin necesidad de cuenta de AWS**, donde cada nivel es el encargo de un negocio:
 
-Hay una **versión 2D funcional** que sirve como base y como respaldo si el 3D no alcanza para la entrega.
+> 🥐 *"Doña Rosa tiene una web con su menú. Cada diciembre se cae por las visitas. Tiene poco presupuesto y no quiere administrar servidores."*
 
-**Ya funciona:**
-- Menú con 3 misiones de dificultad creciente (panadería, tienda de tenis, clínica dental).
-- Tablero 2D: arrastrar servicios desde la paleta (o hacer clic), mover nodos, conectar (clic en un nodo y luego en otro), borrar conexiones (clic en la flecha) y nodos (tecla Supr).
-- Costo mensual estimado en vivo frente al presupuesto del cliente.
-- Evaluación local por reglas: nota de 0 a 100, estrellas, requisitos y conexiones cumplidos (con pistas), 6 pilares Well-Architected y consejos.
-- Progreso guardado en `localStorage`.
-- **Backend en AWS desplegado:** API Gateway + Lambda evalúan el diseño en el servidor, el mentor responde y los puntajes se guardan en un ranking en DynamoDB. Logs y alarma en CloudWatch.
-- **Demo en línea (Amplify Hosting):** https://main.dufi3waung5se.amplifyapp.com
-- Si la API falla, el juego sigue funcionando con la evaluación local.
+**Cómo se juega:**
+1. **Lee el encargo:** qué necesita el cliente y cuánto puede pagar al mes.
+2. **Diseña:** arrastra servicios de AWS al tablero y conéctalos. El costo mensual estimado se actualiza en vivo.
+3. **Evalúa:** el servidor calcula una nota de 0 a 100, los 6 pilares *Well-Architected* y el costo frente al presupuesto.
+4. **Aprende del mentor:** Amazon Bedrock te explica en 3 frases, en lenguaje de negocio, lo más importante a corregir o mejorar.
+5. **Compite y sigue:** tu mejor puntaje entra al ranking de la misión, y la IA puede crearte **misiones nuevas e infinitas** de 3 niveles de dificultad.
 
-**Pendiente:**
-- [x] AWS: API Gateway + Lambda + DynamoDB (ranking) + CloudWatch
-- [x] AWS: despliegue en Amplify Hosting
-- [x] AWS: mentor IA con Amazon Bedrock (Nova Lite), con respaldo por reglas
-- [x] Generación de misiones nuevas con IA (validadas como resolubles)
-- [x] Diagramas de arquitectura
-- [ ] Frontend: versión 3D
-- [ ] README final para el jurado y video
+**Objetivos del proyecto:** que una persona sin experiencia entienda *por qué* se elige cada servicio, que piense en costos desde el primer día y que practique sin miedo, sin tarjeta y en su idioma.
 
----
+## ✨ Qué lo hace diferente
 
-## 🚀 Cómo correrlo
-
-Requisitos: Node 20 o superior.
-
-```bash
-npm install
-npm run dev      # http://localhost:5173
-npm run build    # compila a dist/
-npm run lint
-```
-
-Para que el juego local use la API real, crea un archivo `.env.local` en la raíz con:
-```
-VITE_API_URL=https://0l5k8yu2m2.execute-api.us-east-2.amazonaws.com
-```
-(Sin ese archivo, el juego funciona igual, solo con evaluación local.)
-
-### Desplegar (solo quien tiene acceso a la cuenta AWS)
-Requiere AWS CLI con un perfil `hackathon` (credenciales MFA temporales).
-```bash
-node backend/deploy.mjs            # backend: CloudFormation (API, Lambda, DynamoDB, CloudWatch)
-node scripts/deploy-frontend.mjs   # frontend: compila y publica en Amplify Hosting
-```
+| | Cómo lo resolvimos |
+|---|---|
+| **IA que no inventa** | La nota y el tema del mentor los decide un evaluador por reglas; Bedrock solo los redacta. El mentor nunca contradice la nota ni recomienda algo que no aplica. |
+| **Contenido infinito y correcto** | La IA crea misiones nuevas **y debe demostrar que tienen solución**: su solución de referencia pasa por el mismo evaluador del juego. Solo puede usar conexiones que existen en AWS. |
+| **Pensar en costos** | Cada servicio tiene un costo estimado; pasarse del presupuesto del cliente baja la nota y el mentor lo explica. |
+| **Ranking justo** | La nota se calcula en el servidor (Lambda), no en el navegador, así que no se puede falsear. |
+| **Barato y escalable** | 100 % serverless: **≈ 0 USD sin jugadores**, ~5,5 centavos de dólar por cada 1.000 evaluaciones con IA y escala solo con la demanda. |
+| **Seguro por diseño** | Infraestructura como código, permisos mínimos, el jugador no escribe prompts libres, límite de generaciones por hora y respaldo por reglas si la IA falla. |
 
 ---
 
-## 🗂️ Estructura del proyecto
+<a id="arquitectura"></a>
 
-```
-src/
-├── data/
-│   ├── services.js     # Catálogo de 18 servicios AWS (nombre, categoría, color, costo estimado, descripción)
-│   └── missions.js     # Las misiones: historia, presupuesto, requisitos, flujos y bonus
-├── lib/
-│   ├── evaluate.js     # Evaluador local por reglas (no depende de la interfaz)
-│   └── mentor.js       # evaluate() y getRanking(): llaman a la API, con respaldo local
-├── components/
-│   ├── Board.jsx       # Tablero 2D (nodos, conexiones, arrastrar)  ← lo reemplaza el 3D
-│   ├── Palette.jsx     # Lista de servicios para arrastrar          ← adaptable al 3D
-│   └── ResultPanel.jsx # Ventana de resultados
-├── App.jsx             # Menú, pantalla de juego y progreso
-└── index.css           # Estilos (tema oscuro)
-backend/
-├── template.yaml       # Infraestructura como código (CloudFormation)
-├── src/
-│   ├── handler.js      # Lambda: rutas /evaluate, /ranking, /missions, /health + mentor IA
-│   ├── generate.js     # Generación y validación de misiones con IA
-│   ├── missions-store.js # Misiones IA en DynamoDB y límite por hora
-│   └── clients.js      # Clientes AWS (DynamoDB, Bedrock vía STS)
-└── deploy.mjs          # Despliegue del backend
-scripts/
-└── deploy-frontend.mjs # Publicación en Amplify Hosting
-```
+## ☁️ Cómo usamos AWS
 
----
-
-## 🎨 Guía para el frontend 3D
-
-La idea es **cambiar solo la capa visual**. Los datos y la evaluación ya están separados de la interfaz, así que el 3D puede reutilizarlos tal cual.
-
-### Lo que se reutiliza sin tocar
-- `src/data/services.js` y `src/data/missions.js`
-- `src/lib/evaluate.js` y `src/lib/mentor.js`
-
-### El "contrato": lo único que el 3D tiene que producir
-El tablero, sea 2D o 3D, maneja dos listas. Mientras el 3D las mantenga con esta forma, la evaluación y el mentor IA funcionan sin cambios:
-
-```js
-// Servicios colocados en la escena
-nodes = [
-  { uid: 'n1', serviceId: 'lambda', x: 120, y: 80 },   // serviceId = id de services.js
-  { uid: 'n2', serviceId: 'dynamodb', x: 300, y: 80 }, // x, y (y z si quieres) son solo visuales
-]
-
-// Conexiones entre servicios (por uid)
-edges = [
-  { from: 'n1', to: 'n2' },
-]
-
-// Para evaluar (player es opcional: si viene, el puntaje entra al ranking):
-import { evaluate, getRanking } from './lib/mentor.js'
-const resultado = await evaluate(mission, nodes, edges, player)
-// resultado: { score, estrellas, aprobado, costo, presupuesto,
-//              requisitos[], flujos[], bonus[], pilares[], consejos[],
-//              mentor?, fuente: 'ia' | 'reglas' | 'local' }
-
-// Ranking de una misión (top 10):
-const top = await getRanking(mission.id)  // [{ player, score, estrellas, costo }]
-
-// Misiones creadas por IA (mismo formato que las de missions.js, con generada: true):
-import { generateMission, listAiMissions } from './lib/mentor.js'
-const nueva = await generateMission(2)      // nivel 1, 2 o 3; tarda ~3-6 s; lanza Error con mensaje para el jugador
-const recientes = await listAiMissions()    // últimas 12
-
-// Conexiones válidas en AWS (útil para resaltar en 3D a qué se puede conectar un servicio):
-import { isValidLink } from './data/services.js'
-isValidLink('lambda', 'dynamodb') // true
-```
-
-`ResultPanel.jsx` ya sabe mostrar ese `resultado`.
-
-### Recomendaciones
-- **No borrar la versión 2D** hasta que el 3D esté estable: es el respaldo para la demo y el video.
-- Sugerencia de librerías: `three` + `@react-three/fiber` + `@react-three/drei`, que se integran con React.
-- **Revisar la licencia** de cualquier modelo 3D, ícono o textura que se use: el reglamento prohíbe infringir derechos de terceros. Anotar las licencias en este README.
-- Cuidar el rendimiento (el jurado evalúa "rendimiento y optimización de recursos"): modelos low-poly y pocas luces.
-- El video dura máximo **5 minutos**: el 3D tiene que verse bien en una grabación de pantalla.
-
----
-
-## ☁️ Arquitectura AWS (región us-east-2)
+Todo corre en la región **us-east-2** y se despliega con un solo comando desde [`backend/template.yaml`](backend/template.yaml) (CloudFormation).
 
 ```mermaid
 flowchart LR
@@ -245,6 +140,8 @@ Versiones en imagen (para presentaciones y el video): [`docs/arquitectura.png`](
 
 ---
 
+<a id="metricas"></a>
+
 ## 📊 Métricas reales (medidas el 12 de diciembre de 2026)
 
 Medidas con tráfico de prueba contra la API desplegada: 40 evaluaciones (30 secuenciales y 10 simultáneas) sobre las 3 misiones, con diseños buenos, parciales y malos, más 3 misiones generadas. Los tokens y tiempos internos salen de los logs estructurados de la Lambda (CloudWatch Logs Insights); la latencia total se midió desde fuera de AWS, en una conexión doméstica.
@@ -274,3 +171,78 @@ Desglose de una evaluación: Bedrock Nova Lite (0,06 USD/M tokens de entrada, 0,
 Comparación: una sola instancia EC2 `t4g.small` encendida todo el mes (~12 USD de precio de lista) cuesta lo mismo que **~220.000 evaluaciones con IA** en este backend, que además escala solo con la demanda.
 
 **Dashboard en vivo:** CloudWatch → Dashboards → `arquitecto-en-apuros` (peticiones, errores, duración p50/p95, tokens y misiones generadas por nivel). Se crea con la plantilla de CloudFormation.
+
+---
+
+## 🚀 Cómo probarlo y correrlo
+
+**La forma más fácil:** abre la [demo en línea](https://main.dufi3waung5se.amplifyapp.com), escribe tu nombre y juega la misión de la panadería. Luego crea una misión nueva con IA.
+
+### En tu computadora
+
+Requisitos: Node 20 o superior.
+
+```bash
+npm install
+npm run dev      # http://localhost:5173
+npm run build    # compila a dist/
+npm run lint
+```
+
+Para que el juego local use la API real, crea un archivo `.env.local` en la raíz con:
+```
+VITE_API_URL=https://0l5k8yu2m2.execute-api.us-east-2.amazonaws.com
+```
+(Sin ese archivo, el juego funciona igual, solo con evaluación local.)
+
+### Desplegar (solo quien tiene acceso a la cuenta AWS)
+Requiere AWS CLI con un perfil `hackathon` (credenciales MFA temporales).
+```bash
+node backend/deploy.mjs            # backend: CloudFormation (API, Lambda, DynamoDB, CloudWatch)
+node scripts/deploy-frontend.mjs   # frontend: compila y publica en Amplify Hosting
+```
+
+---
+
+## 🗂️ Estructura del proyecto
+
+```
+src/
+├── data/
+│   ├── services.js     # Catálogo de 18 servicios AWS (nombre, categoría, color, costo estimado, descripción)
+│   └── missions.js     # Las misiones: historia, presupuesto, requisitos, flujos y bonus
+├── lib/
+│   ├── evaluate.js     # Evaluador local por reglas (no depende de la interfaz)
+│   └── mentor.js       # Cliente de la API: evaluar, ranking y misiones IA (con respaldo local)
+├── components/
+│   ├── Board.jsx       # Tablero 2D (nodos, conexiones, arrastrar)  ← lo reemplaza el 3D
+│   ├── Palette.jsx     # Lista de servicios para arrastrar          ← adaptable al 3D
+│   └── ResultPanel.jsx # Ventana de resultados
+├── App.jsx             # Menú, pantalla de juego y progreso
+└── index.css           # Estilos (tema oscuro)
+backend/
+├── template.yaml       # Infraestructura como código (CloudFormation)
+├── src/
+│   ├── handler.js      # Lambda: rutas /evaluate, /ranking, /missions, /health + mentor IA
+│   ├── generate.js     # Generación y validación de misiones con IA
+│   ├── missions-store.js # Misiones IA en DynamoDB y límite por hora
+│   └── clients.js      # Clientes AWS (DynamoDB, Bedrock vía STS)
+└── deploy.mjs          # Despliegue del backend
+scripts/
+└── deploy-frontend.mjs # Publicación en Amplify Hosting
+docs/
+├── arquitectura.png    # Diagramas en imagen
+├── flujo-evaluacion.png
+└── GUIA-FRONTEND-3D.md # Guía interna para el frontend
+```
+
+---
+
+## 👥 Equipo
+
+| Integrante | Rol |
+|---|---|
+| _[nombre]_ | AWS y backend: arquitectura serverless, Bedrock, despliegue y métricas |
+| _[nombre]_ | Diseño y frontend |
+
+¿Quieres colaborar con el frontend? Lee la [guía del frontend](docs/GUIA-FRONTEND-3D.md).
