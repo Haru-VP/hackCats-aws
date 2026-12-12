@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useRef, useState } from 'react'
 import '@fontsource-variable/nunito'
 import Board, { NODE_W, NODE_H } from './components/Board.jsx'
 import Palette from './components/Palette.jsx'
@@ -8,6 +8,7 @@ import { SERVICE_BY_ID } from './data/services.js'
 import { evaluate } from './lib/mentor.js'
 
 const PROGRESS_KEY = 'arquitecto-progreso'
+const Village = lazy(() => import('./components/Village.jsx'))
 const loadProgress = () => {
   try {
     return JSON.parse(localStorage.getItem(PROGRESS_KEY)) ?? {}
@@ -52,13 +53,29 @@ function Menu({ progress, onPlay }) {
             <Stars n={progress[m.id]?.estrellas ?? 0} />
             <span className="mission-meta">
               <span>Presupuesto <b>${m.presupuesto} USD/mes</b></span>
-              <span className="play">{progress[m.id] ? 'Reintentar' : 'Jugar'} →</span>
+              <span className="play">{m.id === 'panaderia' ? 'Explorar' : progress[m.id] ? 'Reintentar' : 'Jugar'} →</span>
             </span>
           </button>
         ))}
       </div>
     </main>
   )
+}
+
+function boardHint(mission, nodes, edges) {
+  if (mission.id !== 'panaderia') return mission.historia
+  const services = new Map(nodes.map(n => [n.uid, n.serviceId]))
+  const has = id => nodes.some(n => n.serviceId === id)
+  if (has('amplify')) return 'Amplify Hosting incluye alojamiento y distribución de contenido. Evalúa tu diseño y revisa cuánto cuesta.'
+  if (!has('s3')) return 'Empieza por las fotos. Busca S3 en Datos y pulsa el servicio para añadirlo al tablero.'
+  if (!has('cloudfront')) return 'S3 puede alojar la web y sus fotos. Añade CloudFront para entregar copias cercanas a los visitantes.'
+  const connected = edges.some(({ from, to }) => {
+    const pair = [services.get(from), services.get(to)]
+    return pair.includes('s3') && pair.includes('cloudfront')
+  })
+  return connected
+    ? 'CloudFront puede entregar copias de las fotos guardadas en S3. Revisa el presupuesto y pulsa Evaluar diseño.'
+    : 'Pulsa S3 y luego CloudFront para indicar de dónde saldrán las fotos.'
 }
 
 function Game({ mission, onExit, onNext, hasNext, onResult }) {
@@ -112,7 +129,7 @@ function Game({ mission, onExit, onNext, hasNext, onResult }) {
           {briefOpen && (
             <section className="brief">
               <p className="brief-client">📨 Encargo de <strong>{mission.cliente}</strong></p>
-              <p>{mission.historia}</p>
+              <p aria-live="polite">{boardHint(mission, nodes, edges)}</p>
               <ul>
                 {mission.requisitos.map((r) => <li key={r.id}>{r.texto}</li>)}
               </ul>
@@ -159,6 +176,11 @@ function Game({ mission, onExit, onNext, hasNext, onResult }) {
 
 export default function App() {
   const [mission, setMission] = useState(null)
+  const [exploring, setExploring] = useState(false)
+  const startWork = useCallback(() => {
+    setExploring(false)
+    setMission(MISSIONS[0])
+  }, [])
   const [progress, setProgress] = useState(loadProgress)
 
   function saveResult(id, r) {
@@ -170,7 +192,15 @@ export default function App() {
     })
   }
 
-  if (!mission) return <Menu progress={progress} onPlay={setMission} />
+  if (exploring) return (
+    <Suspense fallback={<p>Cargando la plaza…</p>}>
+      <Village onExit={() => setExploring(false)} onWork={startWork} />
+    </Suspense>
+  )
+  if (!mission) return <Menu progress={progress} onPlay={m => {
+    if (m.id === 'panaderia') setExploring(true)
+    else setMission(m)
+  }} />
 
   const idx = MISSIONS.findIndex((m) => m.id === mission.id)
   return (

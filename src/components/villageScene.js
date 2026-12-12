@@ -1,0 +1,382 @@
+import * as T from 'three'
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+
+const cream = 0xffedc1
+const ink = 0x24334a
+const wood = 0x9b502f
+const red = 0xe84f38
+const mint = 0x24b9aa
+const gold = 0xffae2f
+
+export function createVillage(canvas, onNear, onWork) {
+  const renderer = new T.WebGLRenderer({ canvas, antialias: true })
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6))
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = T.PCFShadowMap
+  const scene = new T.Scene()
+  scene.background = new T.Color(0x94def3)
+  const camera = new T.OrthographicCamera(-8, 8, 5, -5, 0.1, 80)
+  const sunlight = new T.DirectionalLight(0xffead0, 2.1)
+  sunlight.position.set(-6, 12, 6)
+  sunlight.castShadow = true
+  sunlight.shadow.mapSize.set(2048, 2048)
+  Object.assign(sunlight.shadow.camera, { left: -13, right: 13, top: 10, bottom: -10 })
+  sunlight.shadow.normalBias = .025
+  scene.add(sunlight, new T.HemisphereLight(0xfffafa, 0xffd4bf, 1.65))
+
+  const materials = new Map()
+  const cube = new RoundedBoxGeometry(1, 1, 1, 1, .055)
+  const sphere = new T.SphereGeometry(.5, 16, 12)
+  function place(parent, object, x, y, z) {
+    parent.add(object)
+    object.position.set(x, y, z)
+    return object
+  }
+  function group(parent, x, y, z) {
+    return place(parent, new T.Group(), x, y, z)
+  }
+  function shape(parent, geometry, color, x, y, z, w, h, d) {
+    if (!materials.has(color)) materials.set(color, new T.MeshStandardMaterial({ color }))
+    const mesh = new T.Mesh(geometry, materials.get(color))
+    mesh.scale.set(w, h, d)
+    mesh.castShadow = mesh.receiveShadow = true
+    return place(parent, mesh, x, y, z)
+  }
+  const box = (parent, ...args) => shape(parent, cube, ...args)
+  const ball = (parent, ...args) => shape(parent, sphere, ...args)
+  const town = group(scene, 0, 0, 0)
+  box(town, 0xeac6a0, 0, -.21, 0, 64, .36, 44)
+  for (let row = 0; row < 16; row++) {
+    for (let col = -10; col <= 10; col++) {
+      const tile = [0xeecba5, 0xf6d7b4, 0xf3d1aa][Math.abs(col * 13 + row * 7) % 3]
+      box(town, tile, col * 1.6 + row % 2 * .8, -.05, row * .78, 1.58, .1, .76)
+    }
+  }
+
+  function shop(x, wall, trim) {
+    const house = group(town, x, 0, x ? -1.1 : 0)
+    box(house, wall, 0, 2, -2.3, 7.9, 4, 4)
+    box(house, trim, 0, 4.1, -2.3, 8.2, .34, 4.6)
+    box(house, cream, 0, 3.85, -.24, 8, .14, .24)
+    for (const side of [-1, 1]) {
+      const window = group(house, side * 2.36, 0, -.15)
+      box(window, wood, 0, 1.46, 0, 2.58, 2.14, .22)
+      box(window, 0x365365, 0, 1.46, .12, 2.35, 1.95, .08)
+      for (const height of [.65, 1.28]) {
+        box(window, cream, 0, height, .24, 2.6, .11, .45)
+        for (let j = -2; j <= 2; j++) {
+          ball(window, j % 2 ? gold : 0xdf852d, j * .43, height + .18, .2, .41, .29, .36)
+        }
+      }
+      box(window, cream, 0, 1.47, .3, .085, 2, .08)
+      box(window, cream, 0, 2, .3, 2.45, .09, .08)
+      box(house, cream, side * 3.84, 1.7, -.16, .21, 3.4, .3)
+    }
+    box(house, wood, 0, 1.32, -.1, 1.82, 2.64, .26)
+    box(house, 0x276662, 0, 1.24, .04, 1.56, 2.48, .15)
+    box(house, 0x94d0ce, 0, 1.64, .14, 1.23, 1.28, .05)
+    ball(house, gold, .56, .91, .2, .17, .17, .17)
+    for (let j = -8; j <= 8; j++) {
+      const color = j % 2 ? cream : trim
+      box(house, color, j * .46, 3, .24, .47, .15, 1.3).rotation.x = .36
+      ball(house, color, j * .46, 2.75, .84, .49, .46, .21)
+    }
+  }
+  shop(0, 0xffbc63, red)
+  shop(-8, 0xab96da, 0x8057ba)
+  shop(8, 0x98ded1, mint)
+  box(town, wood, 0, 3.65, .1, 4.1, .88, .32)
+  const sign = document.createElement('canvas')
+  sign.width = 1024
+  sign.height = 192
+  const ctx = sign.getContext('2d')
+  ctx.fillStyle = '#fff1d8'
+  ctx.font = 'bold 152px Georgia'
+  ctx.textAlign = 'center'
+  ctx.fillText('La Espiga', 512, 145)
+  const map = new T.CanvasTexture(sign)
+  map.colorSpace = T.SRGBColorSpace
+  const lettering = new T.Mesh(new T.PlaneGeometry(3.94, .76), new T.MeshBasicMaterial({ map, transparent: true }))
+  place(town, lettering, 0, 3.65, .27)
+  for (let i = -3; i <= 3; i++) {
+    const size = 1.3 - Math.abs(i) * .24
+    ball(town, i % 2 ? 0xe27b1d : gold, i * .38, 4.82 - i * i * .055, -.35, .7, size, size).rotation.z = -i * .35
+  }
+  for (const side of [-1, 1]) {
+    for (const [x, z] of [[4.8, .45], [6.8, 5.5], [3.9, 8.7], [10, 3]]) {
+      const tree = group(town, side * x, 0, z)
+      box(tree, wood, 0, 1, 0, .32, 2, .32)
+      ball(tree, 0x4caa60, 0, 2.26, 0, 2.2, 2.35, 2)
+      ball(tree, 0x82c853, -.35, 2.95, .1, 1.66, 1.72, 1.6)
+      ball(tree, 0x64b94a, .6, 2.45, .45, 1.4, 1.48, 1.28)
+      box(tree, 0xb96848, 0, .27, 0, 1.62, .54, 1.5)
+      box(tree, 0x739d48, 0, .55, 0, 1.54, .14, 1.44)
+    }
+    for (const z of [.68, 5.8]) {
+      const planter = group(town, side * (z < 1 ? 3.44 : 4.6), 0, z)
+      box(planter, wood, 0, .25, 0, 1.24, .5, .72)
+      for (let i = -2; i <= 2; i++) {
+        ball(planter, 0x58a442, i * .23, .54, 0, .45, .47, .52)
+        ball(planter, i % 2 ? 0xff7386 : gold, i * .23, .73, .15, .24, .25, .24)
+      }
+    }
+  }
+  const deskX = -1.58
+  const desk = group(town, deskX, 0, 2)
+  box(desk, 0xc97b43, 0, .67, 0, 1.78, .13, .9)
+  for (const x of [-.72, .72]) {
+    for (const z of [-.32, .32]) box(desk, wood, x, .32, z, .1, .64, .1)
+  }
+  box(desk, wood, 0, .2, -.83, .69, .4, .63)
+  box(desk, mint, 0, .43, -.83, .77, .12, .7)
+  box(desk, ink, 0, .76, -.08, .92, .06, .58)
+  const lid = group(scene, deskX, .805, 2.21)
+  box(lid, ink, 0, 0, -.29, .92, .06, .58)
+  box(lid, 0x56e8f6, 0, -.033, -.29, .84, .015, .5)
+  ball(lid, cream, 0, .034, -.29, .16, .01, .16)
+
+  // Batch the fixed scenery into one draw call per shape.
+  town.updateMatrixWorld()
+  for (const geometry of [cube, sphere]) {
+    const parts = []
+    town.traverse(obj => { if (obj.geometry === geometry) parts.push(obj) })
+    const batch = new T.InstancedMesh(geometry, new T.MeshStandardMaterial(), parts.length)
+    parts.forEach((part, index) => {
+      batch.setMatrixAt(index, part.matrixWorld)
+      batch.setColorAt(index, part.material.color)
+      part.removeFromParent()
+    })
+    batch.castShadow = batch.receiveShadow = true
+    scene.add(batch)
+  }
+
+  function character(x, z, baker) {
+    const root = group(scene, x, 0, z)
+    const body = group(root, 0, .6, 0)
+    const skin = baker ? 0xc87c50 : 0xffb479
+    const hair = baker ? 0x693933 : 0x332633
+    const shirt = baker ? red : mint
+    const arms = []
+    const legs = []
+    ball(body, shirt, 0, .23, 0, .76, .82, .6)
+    ball(body, hair, 0, .98, -.06, 1.02, .98, .94)
+    ball(body, skin, 0, .93, .08, .98, .9, .88)
+    for (const side of [-1, 1]) {
+      ball(body, skin, side * .48, .9, .07, .17, .22, .14)
+      ball(body, ink, side * .18, .96, .49, .082, .13, .056)
+      ball(body, 0xff8266, side * .275, .84, .43, .13, .062, .05)
+      const arm = group(body, side * .36, .43, 0)
+      ball(arm, shirt, 0, -.16, 0, .23, .43, .26)
+      ball(arm, skin, 0, -.4, 0, .22, .23, .24)
+      arms.push(arm)
+      const leg = group(body, side * .17, -.04, 0)
+      box(leg, ink, 0, -.23, 0, .255, .47, .29)
+      box(leg, cream, 0, -.46, .05, .29, .19, .42)
+      legs.push(leg)
+      ball(body, hair, side * .28, 1.24, .3, .47, .28, .33).rotation.z = -side * .5
+    }
+    ball(body, wood, 0, .79, .498, .115, .04, .03)
+    if (baker) {
+      box(body, cream, 0, .2, .275, .5, .58, .1)
+      box(body, cream, 0, 1.43, 0, .91, .26, .78)
+      for (const i of [-1, 0, 1]) ball(body, 0xfff8ec, i * .32, 1.63, 0, .57, .51, .78)
+    } else {
+      ball(body, gold, 0, 1.34, 0, 1.12, .57, 1.05)
+      ball(body, 0xfd8626, 0, 1.31, .42, 1.08, .104, .62)
+      box(body, ink, 0, .28, -.31, .59, .63, .28)
+      box(body, gold, 0, .23, -.47, .43, .29, .075)
+    }
+    return { root, body, arms, legs }
+  }
+  const player = character(0, 5, false)
+  const rosa = character(1.55, 1.12, true)
+  const letter = group(scene, -1.6, .55, 3.8)
+  box(letter, cream, 0, 0, 0, .94, .62, .11)
+  for (const side of [-1, 1]) box(letter, wood, side * .22, .12, .064, .55, .035, .02).rotation.z = side * .58
+  ball(letter, red, 0, -.03, .1, .21, .21, .08)
+  const mark = group(scene, 1.55, 3, 1.12)
+  box(mark, gold, 0, .12, 0, .2, .53, .2)
+  ball(mark, gold, 0, -.29, 0, .22, .22, .22)
+  const ring = new T.Mesh(new T.RingGeometry(.78, .88, 48), new T.MeshBasicMaterial({ color: 0xfff470 }))
+  ring.rotation.x = -Math.PI / 2
+  scene.add(ring)
+  const pos = player.root.position
+  const keys = new Set()
+  const ray = new T.Raycaster()
+  const floor = new T.Plane(new T.Vector3(0, 1, 0), 0)
+  let goal = null
+  let step = 'walk'
+  let near = false
+  let seatedTime = 0
+  let previous = performance.now()
+  let aspect = 1
+  const clamp = T.MathUtils.clamp
+  function resize() {
+    const { clientWidth, clientHeight } = canvas
+    renderer.setSize(clientWidth, clientHeight, false)
+    aspect = clientWidth / clientHeight
+  }
+  const observer = new ResizeObserver(resize)
+  observer.observe(canvas)
+  resize()
+  function keyDown(event) {
+    if (event.code.startsWith('Arrow')) event.preventDefault()
+    keys.add(event.code)
+  }
+  function keyUp(event) { keys.delete(event.code) }
+  function clearKeys() { keys.clear() }
+  function point(event) {
+    if (!['walk', 'bakery'].includes(step)) return
+    const rect = canvas.getBoundingClientRect()
+    ray.setFromCamera({
+      x: 2 * (event.clientX - rect.left) / rect.width - 1,
+      y: 1 - 2 * (event.clientY - rect.top) / rect.height,
+    }, camera)
+    const target = step === 'walk' ? letter : rosa.root
+    if (ray.intersectObject(target).length || (mark.visible && ray.intersectObject(mark).length)) {
+      goal = target.position.clone()
+      if (step === 'bakery') {
+        goal.x -= 1.08
+        goal.z += .68
+      } else goal.z += .95
+    } else {
+      goal = ray.ray.intersectPlane(floor, new T.Vector3())
+    }
+  }
+  window.addEventListener('keydown', keyDown)
+  window.addEventListener('keyup', keyUp)
+  window.addEventListener('blur', clearKeys)
+  canvas.addEventListener('pointerdown', point)
+
+  function move(dt) {
+    const held = (a, b) => Number(keys.has(a) || keys.has(b))
+    const direction = new T.Vector3(held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft'), 0,
+      held('KeyS', 'ArrowDown') - held('KeyW', 'ArrowUp'))
+    if (direction.lengthSq()) goal = null
+    if (goal) {
+      direction.subVectors(goal, pos)
+      direction.y = 0
+      if (direction.length() < .12) goal = null
+    }
+    if (direction.lengthSq() < .001) return false
+    direction.normalize().multiplyScalar(3.6 * dt)
+    const x = clamp(pos.x + direction.x, -5.6, 5.6)
+    const z = clamp(pos.z + direction.z, .88, 6.8)
+    function free(px, pz) {
+      return !(Math.abs(px - deskX) < 1.18 && pz < 2.75) &&
+        Math.hypot(px - 1.55, pz - 1.12) > .9 &&
+        !(Math.abs(px) > 2.55 && pz < 1.7) &&
+        !(Math.abs(px) > 3.6 && pz > 5.1)
+    }
+    const before = pos.clone()
+    if (free(x, pos.z)) pos.x = x
+    if (free(pos.x, z)) pos.z = z
+    if (before.equals(pos)) {
+      goal = null
+      return false
+    }
+    player.root.rotation.y = Math.atan2(direction.x, direction.z)
+    return true
+  }
+  function frame(now) {
+    const dt = Math.min((now - previous) / 1000, .05)
+    previous = now
+    const time = now / 1000
+    const tutorial = step === 'walk' || step === 'lesson'
+    const working = step === 'work'
+    let moving = false
+    let sit = 0
+    let zoom = 0
+    if (step === 'talk') {
+      const delta = new T.Vector3(.47, 0, 1.8).sub(pos)
+      moving = delta.length() > .05
+      pos.add(delta.clampLength(0, dt * 4))
+      player.root.rotation.y = 2.05
+      rosa.root.rotation.y = -.89
+    } else if (working) {
+      const destination = new T.Vector3(deskX, 0, 1.17)
+      const delta = destination.sub(pos)
+      if (delta.length() > .04) {
+        player.root.rotation.y = Math.atan2(delta.x, delta.z)
+        pos.add(delta.clampLength(0, dt * 3.25))
+        moving = true
+      } else {
+        seatedTime += dt
+        player.root.rotation.y = 0
+        sit = T.MathUtils.smoothstep(seatedTime, 0, .54)
+        zoom = T.MathUtils.smoothstep(seatedTime, 0, 1.4)
+        lid.rotation.x = 1.78 * T.MathUtils.smoothstep(seatedTime, .52, 1.28)
+        if (seatedTime > 2.65) {
+          renderer.setAnimationLoop(null)
+          onWork()
+          return
+        }
+      }
+    } else if (step === 'walk' || step === 'bakery') {
+      rosa.root.rotation.y = 0
+      moving = move(dt)
+      const target = tutorial ? letter.position : rosa.root.position
+      const close = Math.hypot(pos.x - target.x, pos.z - target.z) < 1.55
+      if (near !== close) {
+        if (close) goal = null
+        near = close
+        onNear(near)
+      }
+    }
+    letter.visible = tutorial
+    mark.visible = step === 'bakery'
+    ring.visible = tutorial || mark.visible
+    ring.position.set(tutorial ? -1.6 : 1.55, .02, tutorial ? 3.8 : 1.12)
+    mark.position.y = 2.97 + .12 * Math.sin(time * 3)
+    letter.position.y = .62 + .1 * Math.sin(time * 3)
+    rosa.body.position.y = .6 + .02 * Math.sin(time * 3)
+    rosa.arms[1].rotation.x = mark.visible ? -1.9 + .3 * Math.sin(time * 5) : 0
+    const swing = moving ? .55 * Math.sin(time * 13) : 0
+    player.body.position.y = .6 + Math.abs(swing) * .13 - sit * .08
+    for (let i = 0; i < 2; i++) {
+      const stride = i ? swing : -swing
+      player.legs[i].rotation.x = stride - sit * 1.46
+      player.arms[i].rotation.x = -stride - sit * (1.32 + .11 * Math.sin(time * 16 + i * 3))
+    }
+    const height = T.MathUtils.lerp(Math.max(10.35, 6.5 / aspect), 4.55, zoom)
+    const focus = new T.Vector3(pos.x * (aspect < 1 ? .64 : .25), 1.52, 2.3 + (pos.z - 3) * .45)
+    if (step === 'talk') focus.set(1, .92, 1.92)
+    focus.lerp(new T.Vector3(deskX, .93, 1.52), zoom)
+    camera.top = height / 2
+    camera.bottom = -camera.top
+    camera.right = camera.top * aspect
+    camera.left = -camera.right
+    camera.position.copy(focus).add(new T.Vector3(zoom * 9, 9 - zoom * 3, 16 - zoom * 8))
+    camera.lookAt(focus)
+    camera.updateProjectionMatrix()
+    renderer.render(scene, camera)
+  }
+  renderer.setAnimationLoop(frame)
+  return {
+    setStep(value) {
+      step = value
+      if (value === 'walk' || value === 'bakery') {
+        near = false
+        onNear(false)
+      }
+      goal = null
+      keys.clear()
+    },
+    dispose() {
+      renderer.setAnimationLoop(null)
+      observer.disconnect()
+      window.removeEventListener('keydown', keyDown)
+      window.removeEventListener('keyup', keyUp)
+      window.removeEventListener('blur', clearKeys)
+      canvas.removeEventListener('pointerdown', point)
+      scene.traverse(obj => {
+        if (obj.isInstancedMesh) obj.dispose()
+        obj.geometry?.dispose()
+        obj.material?.dispose()
+      })
+      map.dispose()
+      sunlight.shadow.dispose()
+      renderer.dispose()
+    },
+  }
+}
