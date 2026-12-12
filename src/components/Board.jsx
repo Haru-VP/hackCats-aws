@@ -1,0 +1,166 @@
+import { useEffect, useRef } from 'react'
+import { CATEGORIES, SERVICE_BY_ID } from '../data/services.js'
+
+export const NODE_W = 104
+export const NODE_H = 76
+
+const center = (n) => ({ x: n.x + NODE_W / 2, y: n.y + NODE_H / 2 })
+
+// Recorta la línea en el borde del nodo para que la flecha se vea.
+function edgePoints(a, b) {
+  const p = center(a)
+  const q = center(b)
+  const dx = q.x - p.x
+  const dy = q.y - p.y
+  const t = Math.min(
+    Math.abs(dx) > 0 ? NODE_W / 2 / Math.abs(dx) : Infinity,
+    Math.abs(dy) > 0 ? NODE_H / 2 / Math.abs(dy) : Infinity,
+  )
+  const clip = Math.min(t, 0.5)
+  return { x1: p.x + dx * clip, y1: p.y + dy * clip, x2: q.x - dx * clip, y2: q.y - dy * clip }
+}
+
+export default function Board({ nodes, setNodes, edges, setEdges, selected, setSelected, onAdd }) {
+  const boardRef = useRef(null)
+  const drag = useRef(null)
+
+  // Borrar el nodo seleccionado con Supr/Retroceso.
+  useEffect(() => {
+    const onKey = (e) => {
+      if (!selected || !['Delete', 'Backspace'].includes(e.key)) return
+      if (['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return
+      removeNode(selected)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
+
+  function removeNode(uid) {
+    setNodes((ns) => ns.filter((n) => n.uid !== uid))
+    setEdges((es) => es.filter((e) => e.from !== uid && e.to !== uid))
+    setSelected(null)
+  }
+
+  function clickNode(uid) {
+    if (selected && selected !== uid) {
+      const exists = edges.find(
+        (e) => (e.from === selected && e.to === uid) || (e.from === uid && e.to === selected),
+      )
+      setEdges((es) => (exists ? es.filter((e) => e !== exists) : [...es, { from: selected, to: uid }]))
+      setSelected(null)
+    } else {
+      setSelected(selected === uid ? null : uid)
+    }
+  }
+
+  function onPointerDown(e, node) {
+    if (e.button !== 0) return
+    e.stopPropagation()
+    e.currentTarget.setPointerCapture(e.pointerId)
+    drag.current = { uid: node.uid, sx: e.clientX, sy: e.clientY, ox: node.x, oy: node.y, moved: false }
+  }
+
+  function onPointerMove(e) {
+    const d = drag.current
+    if (!d) return
+    const dx = e.clientX - d.sx
+    const dy = e.clientY - d.sy
+    if (!d.moved && Math.hypot(dx, dy) < 4) return
+    d.moved = true
+    const board = boardRef.current
+    const maxX = board.scrollWidth - NODE_W
+    const maxY = board.scrollHeight - NODE_H
+    setNodes((ns) =>
+      ns.map((n) =>
+        n.uid === d.uid
+          ? { ...n, x: Math.max(0, Math.min(maxX, d.ox + dx)), y: Math.max(0, Math.min(maxY, d.oy + dy)) }
+          : n,
+      ),
+    )
+  }
+
+  function onPointerUp() {
+    const d = drag.current
+    drag.current = null
+    if (d && !d.moved) clickNode(d.uid)
+  }
+
+  function onDrop(e) {
+    e.preventDefault()
+    const serviceId = e.dataTransfer.getData('text/plain')
+    if (!SERVICE_BY_ID[serviceId]) return
+    const rect = boardRef.current.getBoundingClientRect()
+    onAdd(serviceId, {
+      x: Math.max(0, e.clientX - rect.left + boardRef.current.scrollLeft - NODE_W / 2),
+      y: Math.max(0, e.clientY - rect.top + boardRef.current.scrollTop - NODE_H / 2),
+    })
+  }
+
+  const byUid = Object.fromEntries(nodes.map((n) => [n.uid, n]))
+
+  return (
+    <div
+      className="board"
+      ref={boardRef}
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={onDrop}
+      onPointerDown={() => setSelected(null)}
+    >
+      <div className="board-surface">
+        <svg className="edges" width="100%" height="100%">
+          <defs>
+            <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0,0 L10,5 L0,10 z" fill="#94a3b8" />
+            </marker>
+          </defs>
+          {edges.map((e) => {
+            const a = byUid[e.from]
+            const b = byUid[e.to]
+            if (!a || !b) return null
+            const p = edgePoints(a, b)
+            return (
+              <g key={`${e.from}-${e.to}`} className="edge" onPointerDown={(ev) => ev.stopPropagation()}
+                onClick={() => setEdges((es) => es.filter((x) => x !== e))}>
+                <title>Clic para borrar la conexión</title>
+                <line {...p} className="edge-hit" />
+                <line {...p} className="edge-line" markerEnd="url(#arrow)" />
+              </g>
+            )
+          })}
+        </svg>
+
+        {nodes.map((n) => {
+          const s = SERVICE_BY_ID[n.serviceId]
+          const color = CATEGORIES[s.category].color
+          const isSel = selected === n.uid
+          return (
+            <div
+              key={n.uid}
+              className={`node${isSel ? ' selected' : ''}${selected && !isSel ? ' connectable' : ''}`}
+              style={{ left: n.x, top: n.y, width: NODE_W, height: NODE_H, '--c': color }}
+              onPointerDown={(e) => onPointerDown(e, n)}
+              onPointerMove={onPointerMove}
+              onPointerUp={onPointerUp}
+              title={s.desc}
+            >
+              <span className="node-badge">{s.abbr}</span>
+              <span className="node-name">{s.name}</span>
+              {isSel && (
+                <button className="node-del" title="Quitar servicio"
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={() => removeNode(n.uid)}>✕</button>
+              )}
+            </div>
+          )
+        })}
+
+        {nodes.length === 0 && (
+          <div className="board-empty">
+            <p><strong>Arrastra servicios aquí</strong> (o haz clic en ellos) para armar tu arquitectura.</p>
+            <p>Para conectar dos servicios: clic en uno y luego clic en otro.</p>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
