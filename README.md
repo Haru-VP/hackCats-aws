@@ -141,6 +141,69 @@ const top = await getRanking(mission.id)  // [{ player, score, estrellas, costo 
 
 ## ☁️ Arquitectura AWS (región us-east-2)
 
+```mermaid
+flowchart LR
+    U(["👤 Jugador<br/>navegador"])
+
+    subgraph MAIN["☁️ Cuenta AWS principal · us-east-2"]
+        direction LR
+        AMP["AWS Amplify Hosting<br/>web React + CDN + HTTPS"]
+        APIGW["Amazon API Gateway<br/>HTTP API"]
+        L["AWS Lambda<br/>Node.js 22 · arm64"]
+        DDB[("Amazon DynamoDB<br/>ranking por misión")]
+        CW["Amazon CloudWatch<br/>logs · métricas · alarma"]
+        CFN["AWS CloudFormation<br/>infraestructura como código"]
+        S3[("Amazon S3<br/>artefactos de despliegue")]
+    end
+
+    subgraph TEAM["🤝 Cuenta AWS del equipo"]
+        ROLE["IAM Role<br/>solo bedrock:InvokeModel"]
+        BR["Amazon Bedrock<br/>Amazon Nova Lite"]
+    end
+
+    U -- "1 · carga el juego" --> AMP
+    U -- "2 · POST /evaluate<br/>GET /ranking" --> APIGW
+    APIGW -- "3 · invoca" --> L
+    L -- "4 · guarda el mejor puntaje" --> DDB
+    L -- "5 · sts:AssumeRole" --> ROLE
+    L -- "6 · Converse: mentor IA" --> BR
+    L -. "logs y métricas" .-> CW
+    CFN -. "despliega" .-> APIGW
+    CFN -. "despliega" .-> L
+    CFN -. "despliega" .-> DDB
+    S3 -. "código de la Lambda" .-> L
+```
+
+**Qué pasa cuando el jugador presiona "Evaluar diseño":**
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor J as Jugador
+    participant W as Web (Amplify)
+    participant A as API Gateway
+    participant L as Lambda
+    participant B as Bedrock (Nova Lite)
+    participant D as DynamoDB
+
+    J->>W: Arma su arquitectura y presiona "Evaluar"
+    W->>A: POST /evaluate {misión, servicios, conexiones, jugador}
+    A->>L: Invoca la función
+    L->>L: Valida la entrada y calcula la nota con las reglas<br/>(requisitos, conexiones, costo, pilares)
+    L->>L: Elige el tema del mentor (corregir / mejora / felicitar)
+    L->>B: Converse: "redacta este consejo en 3 frases"
+    alt Bedrock responde
+        B-->>L: Retroalimentación en español
+    else Bedrock falla o tarda más de 8 s
+        L->>L: Mentor por reglas (respaldo)
+    end
+    L->>D: Guarda el puntaje si es el mejor del jugador
+    L-->>W: Nota, estrellas, costo, pilares y mentor
+    W-->>J: Muestra el resultado y el ranking
+```
+
+Versiones en imagen (para presentaciones y el video): [`docs/arquitectura.png`](docs/arquitectura.png) · [`docs/flujo-evaluacion.png`](docs/flujo-evaluacion.png)
+
 | Servicio | Para qué | Estado |
 |---|---|---|
 | **AWS Amplify Hosting** | Publicar la web (demo en línea) | ✅ |
@@ -154,10 +217,6 @@ const top = await getRanking(mission.id)  // [{ player, score, estrellas, costo 
 | **Amazon Bedrock** (Amazon Nova Lite) | Mentor IA: retroalimentación personalizada en español | ✅ |
 | **AWS STS** | La Lambda asume un rol entre cuentas para usar Bedrock (ver nota) | ✅ |
 
-Flujo: `Navegador (Amplify) → API Gateway → Lambda → DynamoDB / Bedrock`, con logs en CloudWatch.
-
 **Cómo evita el mentor IA "inventar" problemas:** el evaluador por reglas decide la nota y el único tema del que hablará el mentor (lo que falta, una mejora opcional o una felicitación); Bedrock solo lo redacta de forma cercana. Si Bedrock no responde, la Lambda contesta con un mentor por reglas y el juego sigue funcionando.
 
 **Nota sobre la cuenta:** Bedrock aún no está habilitado en la cuenta principal (plan gratuito, caso de soporte abierto). Mientras tanto, la Lambda asume con STS un rol de mínimo privilegio en la cuenta del otro integrante, que solo permite `bedrock:InvokeModel` sobre Nova Lite. Se configura con el parámetro `BedrockRoleArn` de la plantilla (`BEDROCK_ROLE_ARN=... node backend/deploy.mjs`).
-
-El diagrama de arquitectura se agregará aquí.
