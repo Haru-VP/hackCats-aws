@@ -1,29 +1,8 @@
+import { testAppointment } from './clinic.js'
 import { SERVICE_BY_ID } from '../data/services.js'
 import { testOrder } from './order.js'
 
 const ALWAYS_ON = new Set(['ec2', 'rds', 'elb'])
-
-// Los recorridos pueden compartir una base de datos entre varias funciones.
-// Verifica que los enlaces válidos pertenezcan a una misma red de servicios.
-function connectedFlows(flows, links) {
-  const remaining = new Set(links)
-  while (remaining.size) {
-    const first = remaining.values().next().value
-    const reached = new Set([first.from])
-    const covered = new Set()
-    for (const uid of reached) {
-      for (const link of remaining) {
-        if (link.from !== uid && link.to !== uid) continue
-        reached.add(link.from)
-        reached.add(link.to)
-        covered.add(link.flow)
-        remaining.delete(link)
-      }
-    }
-    if (covered.size === flows.length) return true
-  }
-  return false
-}
 
 // Evaluador local por reglas. Es instantáneo y sirve de respaldo
 // cuando el mentor con IA (Bedrock) no está disponible.
@@ -78,12 +57,12 @@ export function evaluateLocal(mission, nodes, edges) {
   const missingOrigin = mission.id === 'panaderia' && !present.has('amplify') && !edges.some(e => matches(e, ['s3'], ['cloudfront']))
   if (missingOrigin) consejos.push('Usa un alojamiento con distribución integrada o conecta el origen de las fotos a la CDN.')
   if (order && !order.delivered) consejos.push(order.message)
-  const split = mission.id === 'clinica' && flujos.every(f => f.ok) && !connectedFlows(flujos, links)
+  const split = mission.id === 'clinica' && flujos.every(f => f.ok) && !testAppointment(mission, nodes, edges).delivered
   const incomplete = missingOrigin || (order && !order.delivered) || split || flujos.some(flow => !flow.ok)
   const blockers = []
   if (cost > mission.presupuesto) blockers.push('Superas el presupuesto mensual.')
   if (requisitos.some(r => !r.ok)) blockers.push('Faltan requisitos del cliente.')
-  if (split) blockers.push('Las citas y los recordatorios están en redes separadas. Conecta ambas partes a los mismos datos.')
+  if (split) blockers.push('Conecta el portal y el acceso a la misma API. La función de avisos debe leer las mismas citas.')
   else if (incomplete) blockers.push('Completa las conexiones esenciales.')
   const score = blockers.length ? Math.min(points, 69) : points
   if (present.has('ec2') && present.has('lambda')) consejos.push('Tienes EC2 y Lambda: probablemente uno sobra.')

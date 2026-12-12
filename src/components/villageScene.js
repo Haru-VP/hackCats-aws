@@ -301,6 +301,45 @@ export function createVillage(canvas, onNear, onWork, onCelebrated, missionId, c
   const player = character(0, 5, false)
   const client = character(1.55, 1.12, true)
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const miso = group(scene, 1.05, 0, 5.25)
+  const fur = 0xff962d
+  const head = group(miso, 0, .78, .11)
+  ball(miso, fur, 0, .38, 0, .65, .67, .73)
+  ball(miso, cream, 0, .36, .24, .43, .5, .32)
+  ball(miso, mint, 0, .56, 0, .71, .17, .69)
+  ball(miso, gold, 0, .5, .37, .13, .14, .09)
+  ball(head, fur, 0, 0, 0, .91, .73, .77)
+  const ear = new T.ConeGeometry(.21, .46, 4)
+  const paws = []
+  for (const side of [-1, 1]) {
+    shape(head, ear, fur, side * .29, .31, 0, 1, 1, .8).rotation.z = -side * .24
+    shape(head, ear, 0xff9c92, side * .3, .33, .09, .56, .6, .48).rotation.z = -side * .24
+    ball(head, ink, side * .18, .04, .356, .117, .16, .074)
+    ball(head, 0xffffff, side * .18 - .018, .075, .39, .038, .047, .02)
+    ball(head, cream, side * .085, -.095, .355, .24, .19, .12)
+    for (const z of [-.19, .19]) paws.push(ball(miso, cream, side * .19, .1, z, .22, .2, .28))
+  }
+  ball(head, 0x783834, 0, -.057, .421, .082, .062, .05)
+  const tail = group(miso, 0, .24, -.25)
+  for (let i = 0; i < 7; i++) {
+    ball(tail, i > 4 ? cream : fur, .28 * Math.sin(i * .34), i * .116, -i * .055, .17, .21, .17)
+  }
+  function followPlayer(time, dt) {
+    const cheering = step === 'celebrate'
+    const focused = step === 'talk' || cheering
+    const x = focused ? -.68 : step === 'work' ? -.18 : pos.x + (pos.x > 3.2 ? -1 : 1)
+    const z = focused ? 1.95 : step === 'work' ? 2.9 : Math.max(1.1, pos.z + .32)
+    const walking = Math.hypot(x - miso.position.x, z - miso.position.z) > .14
+    miso.position.x = T.MathUtils.damp(miso.position.x, x, 6, dt)
+    miso.position.z = T.MathUtils.damp(miso.position.z, z, 6, dt)
+    miso.rotation.y = T.MathUtils.damp(miso.rotation.y, focused ? .45 : -.3, 6, dt)
+    if (reducedMotion) return
+    head.rotation.z = near ? .2 : .05 * Math.sin(time * 3)
+    tail.rotation.z = .45 * Math.sin(time * (near ? 7 : 3))
+    const stride = walking ? Math.sin(time * 16) * .08 : 0
+    paws.forEach((paw, i) => { paw.position.y = .1 + (i === 0 || i === 3 ? stride : -stride) })
+    miso.position.y = cheering ? client.root.position.y * .85 : Math.abs(stride) * .45
+  }
   function visitor(side, color, hair) {
     const root = group(scene, 0, 0, 0)
     const skin = side < 0 ? 0xf1a375 : 0xa36146
@@ -578,6 +617,7 @@ export function createVillage(canvas, onNear, onWork, onCelebrated, missionId, c
     }
     const celebrating = step === 'celebrate'
     if (celebrating) celebrate(dt)
+    followPlayer(time, dt)
     const reveal = celebrating && celebrationDone
     const closeUp = step === 'talk' || (celebrating && !reveal)
     portrait = reducedMotion ? Number(closeUp) : T.MathUtils.damp(portrait, closeUp ? 1 : 0, 9, dt)

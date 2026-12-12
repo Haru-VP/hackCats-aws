@@ -1,4 +1,5 @@
-import { lazy, Suspense, useCallback, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { loadDraft, saveDraft } from './lib/drafts.js'
 import '@fontsource-variable/nunito'
 import '@fontsource-variable/baloo-2'
 import Board from './components/Board.jsx'
@@ -9,7 +10,9 @@ import { MISSIONS } from './data/missions.js'
 import { SERVICE_BY_ID } from './data/services.js'
 import { getGuide } from './lib/guide.js'
 import { evaluate } from './lib/mentor.js'
-import { testOrder } from './lib/order.js'
+import { challenges, simulate } from './lib/traffic.js'
+import Mentor from './components/Mentor.jsx'
+import './components/traffic.css'
 import { play } from './lib/sound.js'
 import SoundButton from './components/SoundButton.jsx'
 import StartScreen from './components/StartScreen.jsx'
@@ -120,8 +123,11 @@ function Menu({ progress, onPlay, earned }) {
 
 function Game({ mission, onExit, onNext, onResult }) {
   const stage = useRef(null)
-  const [nodes, setNodes] = useState([])
-  const [edges, setEdges] = useState([])
+  const [draft] = useState(() => loadDraft(mission.id))
+  const [nodes, setNodes] = useState(draft?.nodes ?? [])
+  const [edges, setEdges] = useState(draft?.edges ?? [])
+  const [saved, setSaved] = useState(true)
+  const [finished, setFinished] = useState(draft?.finished ?? false)
   const [selected, setSelected] = useState(null)
   const [result, setResult] = useState(null)
   const [loading, setLoading] = useState(false)
@@ -129,19 +135,37 @@ function Game({ mission, onExit, onNext, onResult }) {
   const tutorial = mission.id === 'panaderia'
   const store = mission.id === 'tienda'
   const guide = tutorial ? getGuide(nodes, edges, selected) : {}
-  const [phase, setPhase] = useState(store ? 'before' : 'board')
-  const [baseline, setBaseline] = useState(0)
+  const resume = draft && !draft.finished
+  const [phase, setPhase] = useState(store && !resume ? 'before' : 'board')
+  const [baseline, setBaseline] = useState(resume ? draft.baseline : 0)
   const [report, setReport] = useState(null)
-  const [hints, setHints] = useState(0)
-  const [attempts, setAttempts] = useState(0)
-  const [tests, setTests] = useState(0)
+  const [hints, setHints] = useState(resume ? Math.min(draft.hints, mission.pistas?.length ?? 0) : 0)
+  const [attempts, setAttempts] = useState(resume ? draft.attempts : 0)
+  const [tests, setTests] = useState(resume ? draft.tests : 0)
+  const [event, setEvent] = useState(resume ? draft.event : null)
+  useEffect(() => {
+    if (phase !== 'board') return
+    const persist = () => saveDraft(mission.id, { nodes, edges, baseline, attempts, tests, hints, event, finished })
+    const timer = setTimeout(() => setSaved(persist()), 200)
+    window.addEventListener('pagehide', persist)
+    return () => {
+      clearTimeout(timer)
+      window.removeEventListener('pagehide', persist)
+    }
+  }, [nodes, edges, baseline, attempts, tests, hints, event, phase, finished, mission.id])
+  function leave() {
+    saveDraft(mission.id, { nodes, edges, baseline, attempts, tests, hints, event, finished })
+    onExit()
+  }
   const [trial, setTrial] = useState(null)
-  const currentTrial = trial?.nodes === nodes && trial?.edges === edges ? trial : null
+  const currentTrial = trial?.nodes === nodes && trial?.edges === edges && trial.event === event ? trial : null
+  const challenge = challenges[mission.id]
 
   const cost = nodes.reduce((s, n) => s + SERVICE_BY_ID[n.serviceId].cost, 0)
   const overBudget = cost > mission.presupuesto
 
   function addNode(serviceId, pos) {
+    setFinished(false)
     play('add')
     const width = stage.current.clientWidth
     const uid = newUid()
@@ -158,16 +182,18 @@ function Game({ mission, onExit, onNext, onResult }) {
     setLoading(true)
     const r = await evaluate(mission, nodes, edges)
     if (!stage.current) return
+    setFinished(r.aprobado)
+    saveDraft(mission.id, { nodes, edges, baseline, attempts: attempts + 1, tests, hints, event, finished: r.aprobado })
     play(r.aprobado ? 'success' : 'retry')
     setLoading(false)
     setResult(r)
     onResult(mission.id, r)
   }
 
-  function sendOrder() {
-    const order = testOrder(mission, nodes, edges)
+  function simulateTraffic() {
+    const order = simulate(mission, nodes, edges, event)
     setTests(value => value + 1)
-    setTrial({ ...order, nodes, edges })
+    setTrial({ ...order, nodes, edges, event, id: tests + 1 })
     play(order.delivered ? 'success' : 'retry')
   }
 
@@ -192,10 +218,11 @@ function Game({ mission, onExit, onNext, onResult }) {
   return (
     <div className="game">
       <header className="topbar">
-        <button className="btn ghost" onClick={onExit}>← Misiones</button>
+        <button className="btn ghost" onClick={leave}>← Misiones</button>
         <div className="topbar-title">
           <span>{mission.emoji} {mission.nivel} · {mission.dificultad}</span>
           <strong>{mission.titulo}</strong>
+          {!saved && <span role="alert">No se pudo guardar el tablero</span>}
         </div>
         <SoundButton />
         <button className="btn ghost" onClick={() => {
@@ -234,28 +261,49 @@ function Game({ mission, onExit, onNext, onResult }) {
               <h2>{store ? 'Que no se pierda ningún pedido' : 'Que nadie olvide su cita'}</h2>
               <p>{store ? 'Recibe pedidos en la web, guárdalos y confirma la compra por correo.' : 'Protege las citas y envía un recordatorio un día antes.'}</p>
               {hints > 0 && <p className="clue">{mission.pistas[hints - 1]}</p>}
-              {currentTrial && <div className="receipt" key={tests}>
-                <b>Pedido de prueba #{tests}</b>
-                <ol>{currentTrial.stages.map(stage => <li key={stage.label} className={stage.ok ? 'passed' : ''}>
-                  {stage.ok ? '✓' : '○'} {stage.label}
-                </li>)}</ol>
-                <p>{currentTrial.message}</p>
-              </div>}
             </div>
             <div className="challenge-actions">
-              {store && <button className="btn primary" onClick={sendOrder}>Probar pedido</button>}
               {mission.pistas && <button className="btn" disabled={hints === mission.pistas.length}
                 onClick={() => { play('tap'); setHints(hints + 1) }}>
                 Pista {hints}/{mission.pistas.length}
               </button>}
             </div>
           </section>}
+          <section className="traffic">
+            <div className="traffic-controls">
+              <button className="btn simulate" onClick={simulateTraffic} disabled={!nodes.length}>
+                ▸ {event ? 'Probar reto' : store ? 'Probar pedido' : tutorial ? 'Probar web' : 'Probar cita'}
+              </button>
+              <Mentor mission={mission} nodes={nodes} edges={edges} trial={currentTrial} event={event} />
+              {nodes.length > 0 && <small>{saved ? 'Guardado local' : 'No se pudo guardar'}</small>}
+            </div>
+            {event && <div className="event">
+              <strong>{event === 'budget' ? `Recorte · ${challenge.limit} USD/mes` : challenge.title}</strong>
+              <span>{event === 'budget' ? 'Conserva el servicio con menos dinero.' : challenge.goal}</span>
+              <button onClick={() => setEvent(null)}>Salir del reto</button>
+            </div>}
+            {currentTrial && <div className="receipt" role="status">
+              <p className={currentTrial.delivered ? 'passed' : 'blocked'}>{currentTrial.delivered ? '✓ ' : '⚠ '}{currentTrial.message}</p>
+              {currentTrial.delivered && !event && <div className="extra">
+                <b>Retos extra</b>
+                <button onClick={() => setEvent('rush')}>{challenge.title}</button>
+                <button onClick={() => setEvent('budget')}>Recorte de presupuesto</button>
+              </div>}
+              {currentTrial.stages && <details><summary>Recorrido del pedido</summary>
+                <ol>{currentTrial.stages.map(stage => <li key={stage.label} className={stage.ok ? 'passed' : ''}>
+                  {stage.ok ? '✓' : '○'} {stage.label}
+                </li>)}</ol>
+              </details>}
+            </div>}
+          </section>
           <Board
             guide={guide}
+            trial={currentTrial}
             nodes={nodes} setNodes={setNodes}
             edges={edges} setEdges={setEdges}
             selected={selected} setSelected={setSelected}
             onAdd={addNode}
+            onEdit={() => setFinished(false)}
           />
 
           <footer className="toolbar">
@@ -266,7 +314,7 @@ function Game({ mission, onExit, onNext, onResult }) {
             <span className="toolbar-help">
               {selected ? 'Pulsa otra pieza para conectar o la misma para soltar.' : `${nodes.length} servicios · ${edges.length} ${edges.length === 1 ? 'conexión' : 'conexiones'}`}
             </span>
-            <button className="btn ghost" onClick={() => { setNodes([]); setEdges([]); setSelected(null) }} disabled={!nodes.length}>
+            <button className="btn ghost" onClick={() => { setNodes([]); setEdges([]); setSelected(null); setEvent(null); setFinished(false) }} disabled={!nodes.length}>
               Limpiar
             </button>
             <button className={`btn primary ${guide.ready && !overBudget ? 'ready' : ''}`} onClick={check} disabled={!nodes.length || loading}>
@@ -282,7 +330,7 @@ function Game({ mission, onExit, onNext, onResult }) {
           pendingStep={tutorial && !guide.ready ? guide.title : null}
           nextLabel={store ? 'Reto final · 2 preguntas' : tutorial ? 'Mostrarle a Doña Rosa' : 'Volver con la Dra. Camila'}
           onClose={() => setResult(null)}
-          onMenu={onExit}
+          onMenu={leave}
           onNext={() => store ? setPhase('after') : onNext(result)}
         />
       )}
@@ -292,6 +340,9 @@ function Game({ mission, onExit, onNext, onResult }) {
 
 export default function App() {
   const [starting, setStarting] = useState(true)
+  const [pending] = useState(() => MISSIONS.map(m => ({ mission: m, draft: loadDraft(m.id) }))
+    .filter(item => item.draft && !item.draft.finished)
+    .sort((a, b) => b.draft.updated - a.draft.updated)[0]?.mission)
   const [reviewAvailable] = useState(() => reviewDue(loadCheck(), Date.now()))
   const [earned, setEarned] = useState(0)
   const [mission, setMission] = useState(null)
@@ -322,13 +373,13 @@ export default function App() {
 
   if (starting) {
     const next = MISSIONS.find(m => (progress[m.id]?.score ?? 0) < 70)
-    const destination = next ?? MISSIONS[0]
+    const destination = pending ?? next ?? MISSIONS[0]
     return <StartScreen
       mission={destination}
       shop={storefronts[destination.id] ?? destination.cliente}
-      returning={Boolean(next && Object.keys(progress).length)}
+      returning={Boolean(pending || (next && Object.keys(progress).length))}
       reviewAvailable={reviewAvailable}
-      onStart={enter}
+      onStart={pending ? () => { play('accept'); setStarting(false); setMission(pending) } : enter}
       onMenu={() => { play('tap'); setStarting(false) }}
     />
   }

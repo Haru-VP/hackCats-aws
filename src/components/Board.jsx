@@ -20,7 +20,7 @@ function edgePoints(a, b) {
   return { x1: p.x + dx * clip, y1: p.y + dy * clip, x2: q.x - dx * clip, y2: q.y - dy * clip }
 }
 
-export default function Board({ nodes, setNodes, edges, setEdges, selected, setSelected, onAdd, guide }) {
+export default function Board({ nodes, setNodes, edges, setEdges, selected, setSelected, onAdd, onEdit, guide, trial }) {
   const boardRef = useRef(null)
   const drag = useRef(null)
   const target = useRef(null)
@@ -40,6 +40,7 @@ export default function Board({ nodes, setNodes, edges, setEdges, selected, setS
   })
 
   function removeNode(uid) {
+    onEdit()
     play('remove')
     setNodes((ns) => ns.filter((n) => n.uid !== uid))
     setEdges((es) => es.filter((e) => e.from !== uid && e.to !== uid))
@@ -47,6 +48,7 @@ export default function Board({ nodes, setNodes, edges, setEdges, selected, setS
   }
 
   function removeEdge(edge) {
+    onEdit()
     play('remove')
     setEdges(es => es.filter(x => x !== edge))
   }
@@ -57,6 +59,7 @@ export default function Board({ nodes, setNodes, edges, setEdges, selected, setS
         (e) => (e.from === selected && e.to === uid) || (e.from === uid && e.to === selected),
       )
       if (!exists) {
+        onEdit()
         play('link')
         const reverse = guide.pair?.[1] === selected && guide.pair[0] === uid
         const edge = reverse ? { from: uid, to: selected } : { from: selected, to: uid }
@@ -101,6 +104,7 @@ export default function Board({ nodes, setNodes, edges, setEdges, selected, setS
     if (!d) return
     if (!d.moved && !cancelled) clickNode(d.uid)
     if (d.moved) {
+      onEdit()
       setNodes(ns => {
         const moved = ns.find(n => n.uid === d.uid)
         if (!moved || (!cancelled && !overlaps(ns, moved))) return ns
@@ -164,6 +168,18 @@ export default function Board({ nodes, setNodes, edges, setEdges, selected, setS
               </g>
             )
           })}
+          {trial && <g key={trial.id} className="packets" pointerEvents="none">
+            {trial.route.map(([from, to], i) => {
+              const { x1, y1, x2, y2 } = edgePoints(byUid[from], byUid[to])
+              return <g key={i}>
+                <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="var(--ok)" strokeWidth="3" />
+                {[0, 1, 2].map(round => <circle key={round} cx={x1} cy={y1} r="6" style={{
+                  '--dx': (x2 - x1) + 'px', '--dy': (y2 - y1) + 'px',
+                  animationDelay: (i * .54 + round * (trial.route.length * .54 + .6)) + 's',
+                }} />)}
+              </g>
+            })}
+          </g>}
         </svg>
 
         {nodes.map((n) => {
@@ -175,7 +191,7 @@ export default function Board({ nodes, setNodes, edges, setEdges, selected, setS
             <div
               key={n.uid}
               ref={(guide.target ? suggested : n === nodes.at(-1)) ? target : null}
-              className={`node${isSel ? ' selected' : ''}${selected && !isSel ? ' connectable' : ''}${suggested ? ' suggested' : ''}`}
+              className={`node${isSel ? ' selected' : ''}${selected && !isSel ? ' connectable' : ''}${suggested ? ' suggested' : ''}${trial?.stop === n.uid ? ' stopped' : ''}${trial?.origin === n.uid ? ' serving' : ''}`}
               style={{ left: n.x, top: n.y, width: NODE_W, height: NODE_H, '--c': color }}
               onPointerDown={(e) => onPointerDown(e, n)}
               onPointerMove={onPointerMove}
@@ -185,7 +201,8 @@ export default function Board({ nodes, setNodes, edges, setEdges, selected, setS
             >
               <button className="node-content" aria-pressed={isSel}
                 onClick={event => { if (event.detail === 0) clickNode(n.uid) }}>
-                {suggested && <span className="node-tip">{isSel ? 'Soltar' : selected ? '2 · Conectar' : '1 · Pulsa aquí'}</span>}
+                {trial?.stop === n.uid ? <span className="node-tip">¡Se detuvo!</span> :
+                  suggested && <span className="node-tip">{isSel ? 'Soltar' : selected ? '2 · Conectar' : '1 · Pulsa aquí'}</span>}
                 <span className="node-badge">{s.abbr}</span>
                 <span className="node-name">{s.name}</span>
               </button>

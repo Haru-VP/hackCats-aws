@@ -18,6 +18,16 @@ export function testOrder(mission, nodes, edges) {
   const processors = next(gateways, 'logica')
   const writers = processors.filter(node => next([node], 'datos').length)
   const mailers = writers.filter(node => next([node], 'correo').length)
+  const processor = mailers[0] ?? writers[0] ?? processors[0]
+  const gateway = processor
+    ? gateways.find(g => adjacent.get(processor.uid).has(g.uid))
+    : gateways[0]
+  const site = gateway ? sites.find(s => adjacent.get(gateway.uid).has(s.uid)) : sites[0]
+  const route = []
+  if (gateway) route.push([site.uid, gateway.uid])
+  if (processor) route.push([gateway.uid, processor.uid])
+  if (writers.length) route.push([processor.uid, next([processor], 'datos')[0].uid])
+  if (mailers.length) route.push([processor.uid, next([processor], 'correo')[0].uid])
   const steps = [
     [sites, 'Tienda abierta', 'La tienda todavía no tiene una web desde la que comprar.'],
     [gateways, 'Pedido recibido', 'El formulario no consigue entregar el pedido a la API.'],
@@ -27,6 +37,8 @@ export function testOrder(mission, nodes, edges) {
   ]
   const failure = steps.find((step) => !step[0].length)
   return {
+    route,
+    stop: failure ? (processor ?? gateway ?? site)?.uid : null,
     delivered: !failure,
     message: failure ? failure[2] : '¡Pedido recibido! Andrés ve la venta y el cliente recibe su correo.',
     stages: steps.map(([group, label]) => ({ label, ok: group.length > 0 })),
