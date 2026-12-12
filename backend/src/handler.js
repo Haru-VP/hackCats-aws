@@ -134,6 +134,9 @@ function pickFocus(result) {
   const flow = result.flujos.find((f) => !f.ok)
   if (flow) return { tipo: 'corregir', tema: `Falta conectar: ${flow.texto}`, ayuda: 'Conecta esos servicios en el tablero (clic en uno y luego en el otro).' }
   if (result.costo > result.presupuesto) return { tipo: 'corregir', tema: 'El diseño supera el presupuesto del cliente', ayuda: result.consejos.at(-1) }
+  // Bloqueos del recorrido (por ejemplo, un pedido que no llega al correo): la nota queda en 69 aunque todo lo demás esté bien.
+  const blocker = result.blockers?.at(-1)
+  if (blocker) return { tipo: 'corregir', tema: blocker, ayuda: result.consejos[0] ?? blocker }
   const bonus = result.bonus.find((b) => !b.ok)
   if (bonus) return { tipo: 'mejora opcional', tema: bonus.texto, ayuda: `Servicio sugerido: ${bonus.anyOf.map((id) => SERVICE_BY_ID[id].name).join(' o ')}` }
   const low = [...result.pilares].sort((a, b) => a.valor - b.valor)[0]
@@ -179,6 +182,9 @@ async function askMentor(mission, nodes, edges, result) {
 // Retroalimentación de respaldo cuando Bedrock no responde.
 function ruleMentor(result) {
   const falta = [...result.requisitos, ...result.flujos].find((x) => !x.ok)
+  if (!result.aprobado && !falta && result.blockers?.length) {
+    return `Vas por buen camino, pero el recorrido todavía se corta. ${result.consejos[0] ?? result.blockers.at(-1)}`
+  }
   if (result.aprobado) {
     const extra =
       result.consejos[0] ??

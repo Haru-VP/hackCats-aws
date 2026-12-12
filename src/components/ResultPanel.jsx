@@ -34,13 +34,13 @@ function Check({ item }) {
       <span className="mark">{item.ok ? '✔' : '✖'}</span>
       <span>
         {item.texto}
-        {!item.ok && item.pista && <small className="hint">💡 {item.pista}</small>}
+        {!item.ok && item.pista && <details className="hint"><summary>Ver explicación</summary>{item.pista}</details>}
       </span>
     </li>
   )
 }
 
-export default function ResultPanel({ result, missionId, player, hasNext, onClose, onMenu, onNext }) {
+export default function ResultPanel({ result, missionId, player, pendingStep, nextLabel, onClose, onMenu, onNext }) {
   const r = result
   return (
     <div className="overlay" onClick={onClose}>
@@ -48,7 +48,8 @@ export default function ResultPanel({ result, missionId, player, hasNext, onClos
         <header className={`result-head ${r.aprobado ? 'pass' : 'retry'}`}>
           <div className="stars">{[1, 2, 3].map((i) => <span key={i} className={i <= r.estrellas ? 'on' : ''}>★</span>)}</div>
           <div className="score">{r.score}<small>/100</small></div>
-          <p>{r.aprobado ? '¡El cliente está feliz! Misión cumplida.' : 'Al cliente todavía le preocupan algunas cosas.'}</p>
+          <p>{r.aprobado ? '¡Puntuación aprobada!' : (r.blockers ?? []).join(' ') || 'Al cliente todavía le preocupan algunas cosas.'}</p>
+          {pendingStep && <p className="pending-step">Paso pendiente de la guía · {pendingStep}</p>}
           <p className={`cost ${r.costo > r.presupuesto ? 'over' : ''}`}>
             Costo estimado: <strong>${r.costo} USD/mes</strong> · Presupuesto: ${r.presupuesto} USD/mes
           </p>
@@ -108,7 +109,7 @@ export default function ResultPanel({ result, missionId, player, hasNext, onClos
         <footer className="result-actions">
           <button className="btn ghost" onClick={onMenu}>Volver a misiones</button>
           <button className="btn ghost" onClick={onClose}>Seguir mejorando</button>
-          {r.aprobado && hasNext && <button className="btn primary" onClick={onNext}>Siguiente misión →</button>}
+          {r.aprobado && nextLabel && <button className="btn primary" onClick={onNext}>{nextLabel} →</button>}
         </footer>
       </div>
     </div>

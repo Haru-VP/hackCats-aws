@@ -1,4 +1,6 @@
+import { testAppointment } from './clinic.js'
 import { SERVICE_BY_ID } from '../data/services.js'
+import { testOrder } from './order.js'
 
 const ALWAYS_ON = new Set(['ec2', 'rds', 'elb'])
 
@@ -9,15 +11,16 @@ export function evaluateLocal(mission, nodes, edges) {
   const has = (ids) => ids.some((id) => present.has(id))
 
   const byUid = Object.fromEntries(nodes.map((n) => [n.uid, n.serviceId]))
-  const linked = (a, b) =>
-    edges.some((e) => {
-      const x = byUid[e.from]
-      const y = byUid[e.to]
-      return (a.includes(x) && b.includes(y)) || (a.includes(y) && b.includes(x))
-    })
+  function matches(edge, a, b) {
+    const x = byUid[edge.from]
+    const y = byUid[edge.to]
+    return (a.includes(x) && b.includes(y)) || (a.includes(y) && b.includes(x))
+  }
 
   const requisitos = mission.requisitos.map((r) => ({ ...r, ok: has(r.anyOf) }))
-  const flujos = mission.flujos.map((f) => ({ ...f, ok: linked(f.a, f.b) }))
+  const links = mission.flujos.flatMap(f => edges.filter(e => matches(e, f.a, f.b))
+    .map(e => ({ ...e, flow: f.id })))
+  const flujos = mission.flujos.map(f => ({ ...f, ok: links.some(link => link.flow === f.id) }))
   const bonus = mission.bonus.map((b) => ({ ...b, ok: has(b.anyOf) }))
 
   const cost = nodes.reduce((sum, n) => sum + (SERVICE_BY_ID[n.serviceId]?.cost ?? 0), 0)
@@ -26,7 +29,7 @@ export function evaluateLocal(mission, nodes, edges) {
   const ratio = (list) => (list.length ? list.filter((x) => x.ok).length / list.length : 1)
   const reqWeight = mission.flujos.length ? 50 : 75
   const flowWeight = mission.flujos.length ? 25 : 0
-  const score = Math.round(
+  const points = Math.round(
     reqWeight * ratio(requisitos) + flowWeight * ratio(flujos) + 15 * costRatio + 10 * ratio(bonus),
   )
 
@@ -50,6 +53,18 @@ export function evaluateLocal(mission, nodes, edges) {
   const sobrantes = [...present].filter((id) => !useful.has(id)).map((id) => SERVICE_BY_ID[id].name)
 
   const consejos = []
+  const order = mission.id === 'tienda' ? testOrder(mission, nodes, edges) : null
+  const missingOrigin = mission.id === 'panaderia' && !present.has('amplify') && !edges.some(e => matches(e, ['s3'], ['cloudfront']))
+  if (missingOrigin) consejos.push('Usa un alojamiento con distribución integrada o conecta el origen de las fotos a la CDN.')
+  if (order && !order.delivered) consejos.push(order.message)
+  const split = mission.id === 'clinica' && flujos.every(f => f.ok) && !testAppointment(mission, nodes, edges).delivered
+  const incomplete = missingOrigin || (order && !order.delivered) || split || flujos.some(flow => !flow.ok)
+  const blockers = []
+  if (cost > mission.presupuesto) blockers.push('Superas el presupuesto mensual.')
+  if (requisitos.some(r => !r.ok)) blockers.push('Faltan requisitos del cliente.')
+  if (split) blockers.push('Conecta el portal y el acceso a la misma API. La función de avisos debe leer las mismas citas.')
+  else if (incomplete) blockers.push('Completa las conexiones esenciales.')
+  const score = blockers.length ? Math.min(points, 69) : points
   if (present.has('ec2') && present.has('lambda')) consejos.push('Tienes EC2 y Lambda: probablemente uno sobra.')
   else if (present.has('ec2')) consejos.push('EC2 está encendido 24/7 aunque no haya visitas. Para tráfico con picos, Lambda suele ser más barato.')
   if (present.has('rds')) consejos.push('RDS es potente pero cuesta desde el primer minuto. Para datos simples, DynamoDB es serverless y casi gratis a esta escala.')
@@ -63,6 +78,7 @@ export function evaluateLocal(mission, nodes, edges) {
     score,
     estrellas,
     aprobado: score >= 70,
+    blockers,
     costo: Math.round(cost * 10) / 10,
     presupuesto: mission.presupuesto,
     requisitos,

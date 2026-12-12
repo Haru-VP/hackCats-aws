@@ -19,10 +19,11 @@ const aws = (...args) =>
 // 1. Armar el paquete de la Lambda con el mismo código de reglas que usa el frontend.
 console.log('1/4 Armando el paquete de la Lambda…')
 rmSync(build, { recursive: true, force: true })
-mkdirSync(join(build, 'lib'), { recursive: true })
+mkdirSync(build, { recursive: true })
 cpSync(join(here, 'src'), build, { recursive: true })
 cpSync(join(root, 'src', 'data'), join(build, 'data'), { recursive: true })
-cpSync(join(root, 'src', 'lib', 'evaluate.js'), join(build, 'lib', 'evaluate.js'))
+// evaluate.js importa otros módulos de src/lib (order.js, clinic.js), así que se copia la carpeta completa.
+cpSync(join(root, 'src', 'lib'), join(build, 'lib'), { recursive: true })
 
 // 2. Bucket S3 privado para los artefactos del despliegue.
 const account = aws('sts', 'get-caller-identity', '--query', 'Account', '--output', 'text')

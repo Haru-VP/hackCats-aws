@@ -1,0 +1,42 @@
+.traffic {
+  background: var(--panel); border-bottom: 1px solid var(--line);
+  padding: 9px 18px; max-height: 30dvh; flex: none; overflow-y: auto;
+}
+.traffic-controls, .event, .extra, .mentor-actions {
+  display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+}
+.traffic-controls small { margin-left: auto; color: var(--muted); }
+.simulate, .ask-cat { font-weight: 850; color: var(--cyan); }
+.simulate { border-color: var(--cyan); }
+.ask-cat { color: var(--text); }
+.cat-face {
+  display: inline-block; background: var(--accent); color: var(--bg);
+  padding: 5px 5px 1px; line-height: 1; font-weight: 1000;
+  clip-path: polygon(0 0, 27% 18%, 73% 18%, 100% 0, 100% 85%, 75% 100%, 25% 100%, 0 85%);
+}
+.traffic .receipt, .event { font-size: .92rem; margin-top: 7px; }
+.traffic .passed { color: var(--ok); }
+.traffic .blocked, .event strong { color: var(--accent); }
+.extra, .receipt details { margin-top: 6px; }
+.extra button, .event button, .receipt summary { cursor: pointer; color: var(--cyan); }
+.extra button, .event button { border: 0; background: transparent; padding: 3px; text-decoration: underline; }
+.node.stopped { border-color: var(--bad); box-shadow: 0 0 0 4px #ff968d55; }
+.stopped .node-tip { background: var(--bad); }
+.node.serving:not(.stopped) { border-color: var(--ok); box-shadow: 0 0 14px #82d8a780; }
+.packets circle { fill: #fff9d3; stroke: #eb8c27; stroke-width: 2; opacity: 0; animation: packet .54s linear; }
+@keyframes packet {
+  0% { opacity: 1; transform: translate(0, 0); }
+  100% { opacity: 1; transform: translate(var(--dx), var(--dy)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .packets circle { animation: none; }
+}
+@media (max-width: 760px), (max-height: 520px) {
+  .traffic { padding: 5px 8px; font-size: .8rem; max-height: 24dvh; }
+  .traffic-controls { gap: 5px; }
+  .traffic .receipt, .event { font-size: .8rem; }
+  .traffic-controls .btn { padding: 6px; }
+  .traffic-controls small { font-size: .72rem; }
+  .extra { gap: 4px; }
+  .guide.challenge { max-height: 25dvh; }
+}

@@ -1,6 +1,8 @@
 # 🏗️ Arquitecto en Apuros
 
-**Aprende a diseñar en AWS resolviendo los problemas de negocios reales, con un mentor de IA que te explica en español qué hiciste bien y qué mejorar.**
+![El barrio de Arquitecto en Apuros](public/barrio.webp)
+
+**Aprende a diseñar en AWS resolviendo los problemas de negocios reales en un barrio en 3D, con un mentor de IA que te explica en español qué hiciste bien y qué mejorar.**
 
 🎮 **Juega aquí:** https://main.dufi3waung5se.amplifyapp.com  ·  🎥 **Video:** _[enlace al video]_  ·  🏗️ [Arquitectura](#arquitectura)  ·  📊 [Métricas](#metricas)
 
@@ -23,11 +25,30 @@ Un juego web, **gratis, en español y sin necesidad de cuenta de AWS**, donde ca
 > 🥐 *"Doña Rosa tiene una web con su menú. Cada diciembre se cae por las visitas. Tiene poco presupuesto y no quiere administrar servidores."*
 
 **Cómo se juega:**
-1. **Lee el encargo:** qué necesita el cliente y cuánto puede pagar al mes.
-2. **Diseña:** arrastra servicios de AWS al tablero y conéctalos. El costo mensual estimado se actualiza en vivo.
+1. **Recorre el barrio y escucha al cliente:** camina hasta el negocio, conoce su problema y cuánto puede pagar al mes.
+2. **Diseña:** añade servicios de AWS al tablero y conéctalos. El costo mensual estimado se actualiza en vivo y puedes **probar el recorrido** de los datos para ver dónde se corta.
 3. **Evalúa:** el servidor calcula una nota de 0 a 100, los 6 pilares *Well-Architected* y el costo frente al presupuesto.
 4. **Aprende del mentor:** Amazon Bedrock te explica en 3 frases, en lenguaje de negocio, lo más importante a corregir o mejorar.
 5. **Compite y sigue:** tu mejor puntaje entra al ranking de la misión, y la IA puede crearte **misiones nuevas e infinitas** de 3 niveles de dificultad.
+
+### 🎮 Primera partida
+
+1. Pulsa **Jugar**. Muévete con **WASD**, las flechas o tocando el suelo. Acércate al sobre y pulsa **E** o el botón en pantalla.
+2. Habla con Doña Rosa y acepta el encargo. Tu personaje abre el portátil y aparece el tablero.
+3. Añade servicios con un clic o arrastrándolos. Para conectar dos tarjetas, pulsa la primera y luego la segunda. Vigila el costo mensual mientras construyes.
+4. Pulsa **Probar web**. Si el recorrido se corta, revisa la tarjeta marcada o pide una pista a **Miso**, el gato que te acompaña. Si funciona, puedes intentar un reto extra.
+5. Pulsa **Evaluar diseño** para ver la nota, las estrellas, los seis pilares Well-Architected y el consejo del mentor IA. Al aprobar, vuelve con el cliente para ver su reacción y los cambios en el negocio.
+
+### 🏘️ Misiones y retos
+
+| Negocio | Dificultad | Encargo | Presupuesto mensual | Reto opcional |
+|---|---|---|---:|---|
+| Panadería La Espiga | Tutorial | Publicar el menú y sus fotos durante los picos de diciembre | 5 USD | Conectar un dominio para la campaña de 1.000 visitas |
+| Tienda Paso Firme | Intermedio | Registrar pedidos y confirmar la compra por correo | 15 USD | Detectar errores en Black Friday |
+| Clínica Dental Sonrisas | Avanzado | Reservar citas con acceso autenticado y enviar recordatorios | 25 USD | Usar una cola para atender 200 avisos en una mañana |
+| ✨ Misiones creadas por IA | Niveles 1 a 3 | Un negocio latinoamericano nuevo cada vez, inventado por Amazon Bedrock | Ajustado a la solución | Ranking propio |
+
+Cada misión de la historia también ofrece un **recorte de presupuesto**: mantener el servicio funcionando con menos dinero. Los costos son estimaciones didácticas y las pruebas de recorrido se simulan en el navegador, sin generar tráfico en AWS. En la Tienda Paso Firme, el juego mide lo aprendido con preguntas antes y después de diseñar, y ofrece un repaso al día siguiente.
 
 **Objetivos del proyecto:** que una persona sin experiencia entienda *por qué* se elige cada servicio, que piense en costos desde el primer día y que practique sin miedo, sin tarjeta y en su idioma.
 
@@ -39,6 +60,7 @@ Un juego web, **gratis, en español y sin necesidad de cuenta de AWS**, donde ca
 | **Contenido infinito y correcto** | La IA crea misiones nuevas **y debe demostrar que tienen solución**: su solución de referencia pasa por el mismo evaluador del juego. Solo puede usar conexiones que existen en AWS. |
 | **Pensar en costos** | Cada servicio tiene un costo estimado; pasarse del presupuesto del cliente baja la nota y el mentor lo explica. |
 | **Ranking justo** | La nota se calcula en el servidor (Lambda), no en el navegador, así que no se puede falsear. |
+| **Aprender haciendo, no leyendo** | Un barrio en 3D con clientes que reaccionan, pruebas de recorrido que muestran por dónde viajan los datos, pistas graduales y medición de lo aprendido antes y después. |
 | **Barato y escalable** | 100 % serverless: **≈ 0 USD sin jugadores**, ~5,5 centavos de dólar por cada 1.000 evaluaciones con IA y escala solo con la demanda. |
 | **Seguro por diseño** | Infraestructura como código, permisos mínimos, el jugador no escribe prompts libres, límite de generaciones por hora y respaldo por reglas si la IA falla. |
 
@@ -176,24 +198,25 @@ Comparación: una sola instancia EC2 `t4g.small` encendida todo el mes (~12 USD 
 
 ## 🚀 Cómo probarlo y correrlo
 
-**La forma más fácil:** abre la [demo en línea](https://main.dufi3waung5se.amplifyapp.com), escribe tu nombre y juega la misión de la panadería. Luego crea una misión nueva con IA.
+**La forma más fácil:** abre la [demo en línea](https://main.dufi3waung5se.amplifyapp.com), pulsa **Jugar** y ayuda a la panadería. Luego, desde **Misiones**, escribe tu nombre para el ranking y crea una misión nueva con IA.
 
 ### En tu computadora
 
-Requisitos: Node 20 o superior.
+Requisitos: Node.js 20.19+ (serie 20) o 22.12+.
 
 ```bash
-npm install
+npm ci
 npm run dev      # http://localhost:5173
 npm run build    # compila a dist/
 npm run lint
+node --test test/evaluate.test.js test/traffic.test.js
 ```
 
 Para que el juego local use la API real, crea un archivo `.env.local` en la raíz con:
 ```
 VITE_API_URL=https://0l5k8yu2m2.execute-api.us-east-2.amazonaws.com
 ```
-(Sin ese archivo, el juego funciona igual, solo con evaluación local.)
+(Sin ese archivo, el juego funciona igual, con evaluación y pistas locales.)
 
 ### Desplegar (solo quien tiene acceso a la cuenta AWS)
 Requiere AWS CLI con un perfil `hackathon` (credenciales MFA temporales).
@@ -206,35 +229,19 @@ node scripts/deploy-frontend.mjs   # frontend: compila y publica en Amplify Host
 
 ## 🗂️ Estructura del proyecto
 
-```
-src/
-├── data/
-│   ├── services.js     # Catálogo de 18 servicios AWS (nombre, categoría, color, costo estimado, descripción)
-│   └── missions.js     # Las misiones: historia, presupuesto, requisitos, flujos y bonus
-├── lib/
-│   ├── evaluate.js     # Evaluador local por reglas (no depende de la interfaz)
-│   └── mentor.js       # Cliente de la API: evaluar, ranking y misiones IA (con respaldo local)
-├── components/
-│   ├── Board.jsx       # Tablero 2D (nodos, conexiones, arrastrar)  ← lo reemplaza el 3D
-│   ├── Palette.jsx     # Lista de servicios para arrastrar          ← adaptable al 3D
-│   └── ResultPanel.jsx # Ventana de resultados
-├── App.jsx             # Menú, pantalla de juego y progreso
-└── index.css           # Estilos (tema oscuro)
-backend/
-├── template.yaml       # Infraestructura como código (CloudFormation)
-├── src/
-│   ├── handler.js      # Lambda: rutas /evaluate, /ranking, /missions, /health + mentor IA
-│   ├── generate.js     # Generación y validación de misiones con IA
-│   ├── missions-store.js # Misiones IA en DynamoDB y límite por hora
-│   └── clients.js      # Clientes AWS (DynamoDB, Bedrock vía STS)
-└── deploy.mjs          # Despliegue del backend
-scripts/
-└── deploy-frontend.mjs # Publicación en Amplify Hosting
-docs/
-├── arquitectura.png    # Diagramas en imagen
-├── flujo-evaluacion.png
-└── GUIA-FRONTEND-3D.md # Guía interna para el frontend
-```
+| Área | Archivos |
+|---|---|
+| Inicio, misiones y progreso | [App.jsx](src/App.jsx) · [StartScreen.jsx](src/components/StartScreen.jsx) |
+| Barrio 3D (Three.js) | [Village.jsx](src/components/Village.jsx) · [villageScene.js](src/components/villageScene.js) |
+| Tablero y catálogo | [Board.jsx](src/components/Board.jsx) · [Palette.jsx](src/components/Palette.jsx) · [services.js](src/data/services.js) |
+| Encargos y simulaciones | [missions.js](src/data/missions.js) · [traffic.js](src/lib/traffic.js) · [order.js](src/lib/order.js) · [clinic.js](src/lib/clinic.js) |
+| Evaluación, mentor y aprendizaje | [evaluate.js](src/lib/evaluate.js) · [mentor.js](src/lib/mentor.js) · [Mentor.jsx](src/components/Mentor.jsx) · [ResultPanel.jsx](src/components/ResultPanel.jsx) · [KnowledgeCheck.jsx](src/components/KnowledgeCheck.jsx) |
+| Guardado, sonido y pruebas | [drafts.js](src/lib/drafts.js) · [sound.js](src/lib/sound.js) · [test/](test/) |
+| Backend (Lambda) | [handler.js](backend/src/handler.js) · [generate.js](backend/src/generate.js) · [missions-store.js](backend/src/missions-store.js) · [clients.js](backend/src/clients.js) |
+| Infraestructura y despliegue | [template.yaml](backend/template.yaml) · [deploy.mjs](backend/deploy.mjs) · [deploy-frontend.mjs](scripts/deploy-frontend.mjs) |
+| Diagramas y guías | [docs/](docs/) · [Paleta de colores](design/paleta.html) |
+
+La Lambda reutiliza el mismo evaluador del juego (`src/lib/evaluate.js` y `src/data/`), así la nota del servidor y la del navegador nunca se contradicen.
 
 ---
 
@@ -242,7 +249,19 @@ docs/
 
 | Integrante | Rol |
 |---|---|
-| _[nombre]_ | AWS y backend: arquitectura serverless, Bedrock, despliegue y métricas |
-| _[nombre]_ | Diseño y frontend |
+| **Haru-VP** | AWS y backend: arquitectura serverless, Bedrock, misiones con IA, despliegue y métricas |
+| **Saidres** | Diseño y frontend: barrio 3D, tablero, simulaciones, aprendizaje y sonido |
 
-¿Quieres colaborar con el frontend? Lee la [guía del frontend](docs/GUIA-FRONTEND-3D.md).
+**Aportes de Saidres al diseño y al juego**
+
+- **Dirección visual y sonido.** [Paleta de colores](design/paleta.html), tipografías, pantalla de carga, diálogos centrados, efectos de sonido y controles adaptados a pantallas táctiles.
+- **Barrio en Three.js.** Personaje controlable, clientes animados, encuentros en los tres negocios, celebraciones y visitas después de completar una misión. Miso sigue al personaje y celebra las entregas.
+- **Tablero interactivo.** Tarjetas de servicios, guía paso a paso en la panadería, pistas opcionales en los siguientes niveles y paquetes animados sobre las conexiones del jugador.
+- **Aprendizaje.** Paso Firme compara respuestas antes y después de diseñar, propone un caso distinto y ofrece un repaso posterior. El informe incluye los intentos, las pruebas y las pistas utilizadas.
+- **Continuidad.** El navegador guarda el progreso y los tableros por misión en `localStorage`. **Continuar** recupera el último diseño pendiente con sus conexiones y el reto activo.
+
+## 🖼️ Recursos y licencias
+
+- La ilustración de inicio (`public/barrio.webp`) y las tres escenas de `public/misiones.webp` se generaron para el juego con OpenAI ImageGen.
+- La tipografía Nunito se sirve localmente con `@fontsource-variable/nunito` bajo la licencia SIL Open Font License 1.1.
+- Los títulos y botones usan Baloo 2 de `@fontsource-variable/baloo-2` bajo la licencia SIL Open Font License 1.1.

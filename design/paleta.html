@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mesa de planos · Arquitecto en Apuros</title>
+<style>
+  :root {
+    --tinta: #101E30;
+    --pizarra: #20364B;
+    --papel: #FFF1D8;
+    --ambar: #FFBB58;
+    --cian: #63DEEB;
+    --menta: #82D8A7;
+    --coral: #FF968D;
+    font: 100%/1.55 system-ui, sans-serif;
+    background: var(--tinta);
+    color: var(--papel);
+  }
+  * { box-sizing: border-box; }
+  body { max-width: 65rem; margin: auto; padding: clamp(1.4rem, 5vw, 5rem); }
+  header { border-top: 3px solid var(--ambar); padding-top: 1.5rem; }
+  h1 { font-size: clamp(2.8rem, 7vw, 5rem); line-height: 1; margin: .5rem 0 1rem; }
+  h2 { font-size: 1.25rem; margin-top: 2.5rem; }
+  p { max-width: 64ch; }
+  dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .8rem; }
+  dl div { border-top: 2rem solid var(--muestra); padding: .6rem; background: var(--pizarra); }
+  dt { font-weight: 700; }
+  dd { margin: 0; font-size: .875rem; }
+  code { display: block; margin-bottom: .3rem; }
+  figure { margin: 0; background: var(--pizarra); border-radius: 1rem; overflow: hidden; }
+  figcaption, footer { padding: 1rem 1.3rem; }
+  .plano { padding: 2.5rem .8rem; display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(circle, var(--pizarra) 1px, var(--tinta) 1.5px) 0 0 / 16px 16px; }
+  .pieza { padding: .8rem; border-radius: .5rem; background: var(--pizarra); text-align: center; }
+  .pieza small { display: block; }
+  .seleccion { outline: 2px solid var(--cian); outline-offset: 3px; }
+  .conexion { width: clamp(1rem, 8vw, 5rem); height: 2px; background: var(--cian); }
+  footer { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+  .accion { background: var(--ambar); color: var(--tinta); padding: .45rem 1rem; border-radius: .4rem; font-weight: 700; }
+</style>
+<header>
+  <small>Arquitecto en Apuros / Dirección de arte</small>
+  <h1>Mesa de planos</h1>
+  <p>Un tablero azul tinta, como el plano de un edificio. Las piezas se leen en marfil, los cables trazan el recorrido en cian y el ámbar señala el siguiente paso.</p>
+</header>
+<main>
+  <h2>Paleta del juego</h2>
+  <dl>
+    <div style="--muestra:var(--tinta);outline:1px solid var(--pizarra)"><dt>Tinta</dt><dd><code>#101E30</code>Fondo del tablero</dd></div>
+    <div style="--muestra:var(--pizarra)"><dt>Pizarra</dt><dd><code>#20364B</code>Paneles y base de las piezas</dd></div>
+    <div style="--muestra:var(--papel)"><dt>Marfil</dt><dd><code>#FFF1D8</code>Texto y rótulos</dd></div>
+    <div style="--muestra:var(--ambar)"><dt>Ámbar</dt><dd><code>#FFBB58</code>Acción principal con texto tinta</dd></div>
+    <div style="--muestra:var(--cian)"><dt>Cian</dt><dd><code>#63DEEB</code>Conexión y contorno de selección</dd></div>
+    <div style="--muestra:var(--menta)"><dt>Menta</dt><dd><code>#82D8A7</code>✓ Requisito cumplido</dd></div>
+    <div style="--muestra:var(--coral)"><dt>Coral</dt><dd><code>#FF968D</code>! Presupuesto excedido</dd></div>
+  </dl>
+  <h2>Muestra de tablero</h2>
+  <figure>
+    <figcaption>La panadería de Doña Rosa</figcaption>
+    <div class="plano"><div class="pieza seleccion"><strong>S3</strong><small>Seleccionado</small></div><span class="conexion"></span><div class="pieza"><strong>CloudFront</strong><small>Distribución</small></div></div>
+    <footer><span>Presupuesto mensual · $2 de $5 USD</span><span class="accion">Evaluar diseño</span></footer>
+  </figure>
+  <p>En 3D, cada pieza lleva la sigla y una franja con el color de su familia de servicios. Al seleccionarla, aparece un aro cian en su base. Así se puede seguir el cable y reconocer el servicio incluso con la cámara alejada.</p>
+</main>
+</html>
