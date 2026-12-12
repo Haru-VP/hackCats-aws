@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import '@fontsource-variable/nunito'
 import Board, { NODE_W, NODE_H } from './components/Board.jsx'
 import Palette from './components/Palette.jsx'
 import ResultPanel from './components/ResultPanel.jsx'
@@ -19,26 +20,39 @@ let uidCounter = 0
 const newUid = () => `n${Date.now().toString(36)}${uidCounter++}`
 
 function Stars({ n }) {
-  return <span className="mini-stars">{[1, 2, 3].map((i) => <span key={i} className={i <= n ? 'on' : ''}>★</span>)}</span>
+  return <span className="mini-stars" aria-label={`${n} de 3 estrellas`}>{[1, 2, 3].map((i) => <span key={i} className={i <= n ? 'on' : ''}>★</span>)}</span>
+}
+
+const storefronts = {
+  panaderia: 'Panadería La Espiga',
+  tienda: 'Tienda Paso Firme',
+  clinica: 'Clínica Sonrisas',
 }
 
 function Menu({ progress, onPlay }) {
+  const stars = MISSIONS.reduce((total, m) => total + (progress[m.id]?.estrellas ?? 0), 0)
   return (
     <main className="menu">
+      <div className="status">
+        <strong><span className="cube" aria-hidden="true" />HackCats</strong>
+        <span aria-label="Estrellas obtenidas">★ <b>{stars}</b> / {MISSIONS.length * 3}</span>
+      </div>
       <header className="hero">
-        <h1>🏗️ Arquitecto en Apuros</h1>
-        <p>Negocios reales tienen problemas reales. Tú diseñas la solución en AWS, un mentor la evalúa y aprendes jugando, en español y gratis.</p>
+        <h1>Arquitecto <em>en Apuros</em></h1>
+        <p>Elige una misión y conecta servicios de AWS sin salirte del presupuesto.</p>
       </header>
       <div className="missions">
         {MISSIONS.map((m) => (
           <button key={m.id} className="mission-card" onClick={() => onPlay(m)}>
-            <span className="mission-emoji">{m.emoji}</span>
-            <span className="mission-level">Nivel {m.nivel}</span>
+            <span className={`scene ${m.id}`}>
+              <span className="mission-level">Nivel {m.nivel}</span>
+            </span>
+            <span className="mission-client">{storefronts[m.id] ?? m.cliente}</span>
             <strong>{m.titulo}</strong>
-            <span className="mission-client">{m.cliente}</span>
+            <Stars n={progress[m.id]?.estrellas ?? 0} />
             <span className="mission-meta">
-              Presupuesto: ${m.presupuesto} USD/mes
-              {progress[m.id] ? <Stars n={progress[m.id].estrellas} /> : <span className="new">Nueva</span>}
+              <span>Presupuesto <b>${m.presupuesto} USD/mes</b></span>
+              <span className="play">{progress[m.id] ? 'Reintentar' : 'Jugar'} →</span>
             </span>
           </button>
         ))}
@@ -48,6 +62,7 @@ function Menu({ progress, onPlay }) {
 }
 
 function Game({ mission, onExit, onNext, hasNext, onResult }) {
+  const stage = useRef(null)
   const [nodes, setNodes] = useState([])
   const [edges, setEdges] = useState([])
   const [selected, setSelected] = useState(null)
@@ -59,9 +74,14 @@ function Game({ mission, onExit, onNext, hasNext, onResult }) {
 
   function addNode(serviceId, pos) {
     // Sin posición (clic en la paleta): se coloca en cascada para no encimar.
-    const i = nodes.length
-    const p = pos ?? { x: 40 + (i % 5) * (NODE_W + 40), y: 40 + Math.floor(i / 5) * (NODE_H + 50) }
-    setNodes((ns) => [...ns, { uid: newUid(), serviceId, ...p }])
+    const columns = Math.max(1, Math.floor((stage.current.clientWidth - 16) / (NODE_W + 36)))
+    for (let i = 0; !pos; i++) {
+      const x = 24 + (i % columns) * (NODE_W + 36)
+      const y = 24 + Math.floor(i / columns) * (NODE_H + 40)
+      const occupied = nodes.some(n => Math.abs(n.x - x) < NODE_W && Math.abs(n.y - y) < NODE_H)
+      if (!occupied) pos = { x, y }
+    }
+    setNodes((ns) => [...ns, { uid: newUid(), serviceId, ...pos }])
   }
 
   async function check() {
@@ -88,7 +108,7 @@ function Game({ mission, onExit, onNext, hasNext, onResult }) {
       <div className="workspace">
         <Palette onAdd={addNode} />
 
-        <div className="stage">
+        <div className="stage" ref={stage}>
           {briefOpen && (
             <section className="brief">
               <p className="brief-client">📨 Encargo de <strong>{mission.cliente}</strong></p>
@@ -108,7 +128,8 @@ function Game({ mission, onExit, onNext, hasNext, onResult }) {
 
           <footer className="toolbar">
             <span className={`budget ${cost > mission.presupuesto ? 'over' : ''}`}>
-              Costo: <strong>${cost.toFixed(1)}</strong> / ${mission.presupuesto} USD/mes
+              {cost > mission.presupuesto ? '¡Exceso!' : 'Costo'} <strong>${cost.toFixed(1)}</strong> / ${mission.presupuesto} USD/mes
+              <progress aria-label="Presupuesto utilizado" max={mission.presupuesto} value={cost} />
             </span>
             <span className="toolbar-help">
               {selected ? 'Ahora haz clic en otro servicio para conectarlos (o en Supr para quitarlo).' : `${nodes.length} servicios · ${edges.length} conexiones`}

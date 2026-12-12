@@ -106,11 +106,14 @@ export default function Board({ nodes, setNodes, edges, setEdges, selected, setS
       onDrop={onDrop}
       onPointerDown={() => setSelected(null)}
     >
-      <div className="board-surface">
+      <div className="board-surface" style={{
+        width: Math.max(0, ...nodes.map(n => n.x + NODE_W + 16)),
+        height: Math.max(0, ...nodes.map(n => n.y + NODE_H + 16)),
+      }}>
         <svg className="edges" width="100%" height="100%">
           <defs>
             <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-              <path d="M0,0 L10,5 L0,10 z" fill="#94a3b8" />
+              <path d="M0,0 L10,5 L0,10 z" fill="var(--cyan)" />
             </marker>
           </defs>
           {edges.map((e) => {
@@ -131,7 +134,7 @@ export default function Board({ nodes, setNodes, edges, setEdges, selected, setS
 
         {nodes.map((n) => {
           const s = SERVICE_BY_ID[n.serviceId]
-          const color = CATEGORIES[s.category].color
+          const color = `var(--cat-${s.category}, ${CATEGORIES[s.category].color})`
           const isSel = selected === n.uid
           return (
             <div

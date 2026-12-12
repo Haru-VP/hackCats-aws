@@ -6,12 +6,12 @@ export default function Palette({ onAdd }) {
       <h2>Servicios</h2>
       {Object.entries(CATEGORIES).map(([catId, cat]) => (
         <section key={catId}>
-          <h3 style={{ color: cat.color }}>{cat.label}</h3>
+          <h3 style={{ color: `var(--cat-${catId}, ${cat.color})` }}>{cat.label}</h3>
           {SERVICES.filter((s) => s.category === catId).map((s) => (
             <button
               key={s.id}
               className="palette-item"
-              style={{ '--c': cat.color }}
+              style={{ '--c': `var(--cat-${catId}, ${cat.color})` }}
               draggable
               onDragStart={(e) => e.dataTransfer.setData('text/plain', s.id)}
               onClick={() => onAdd(s.id)}
