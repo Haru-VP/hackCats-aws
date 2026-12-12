@@ -86,7 +86,7 @@ export function LearningReport({ record, onNext, onExit }) {
         {questions.map((item, i) => (
           <p key={item.prompt}><b>{answers[i] ? '✓ Correcto' : 'Para repasar'}</b> · {item.reason}</p>
         ))}
-        {onNext && <button className="btn primary" onClick={onNext}>Misión 3 · Clínica Sonrisas →</button>}
+        {onNext && <button className="btn primary" onClick={onNext}>Mostrarle a Andrés →</button>}
         <button className="btn ghost" onClick={onExit}>Volver a misiones</button>
       </section>
     </main>

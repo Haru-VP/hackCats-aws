@@ -22,7 +22,7 @@ const Village = lazy(() => import('./components/Village.jsx').catch(() => ({
       <h2>La plaza 3D no pudo cargar</h2>
       <p>{mission.historia}</p>
       <button className="btn primary" onClick={victory ? onNext : onWork}>
-        {victory ? 'Ir a Paso Firme' : 'Abrir el tablero'}
+        {victory ? 'Continuar' : 'Abrir el tablero'}
       </button>
     </section></main>
   },
@@ -66,6 +66,8 @@ function Menu({ progress, onPlay, earned }) {
   const [now] = useState(Date.now)
   const due = reviewDue(lastCheck, now)
   const stars = MISSIONS.reduce((total, m) => total + (progress[m.id]?.estrellas ?? 0), 0)
+  const helped = MISSIONS.filter(m => progress[m.id]?.score >= 70).length
+  const rank = ['Aprendiz', 'Constructor', 'Especialista', 'Arquitecto del barrio'][helped]
   if (reviewing && lastCheck.review) {
     return <LearningReport record={lastCheck} onExit={() => setReviewing(false)} />
   }
@@ -86,7 +88,7 @@ function Menu({ progress, onPlay, earned }) {
       </div>
       <header className="hero">
         <h1>Arquitecto <em>en Apuros</em></h1>
-        <p>Elige una misión y conecta servicios de AWS sin salirte del presupuesto.</p>
+        <p>{helped ? `${rank} · ${helped} de ${MISSIONS.length} negocios ayudados` : 'Elige una misión y conecta servicios de AWS sin salirte del presupuesto.'}</p>
         {due && <button className="btn primary review" onClick={() => setReviewing(true)}>
           ¿Qué recuerdas de Paso Firme? · 2 preguntas
         </button>}
@@ -106,7 +108,7 @@ function Menu({ progress, onPlay, earned }) {
             </span>}
             <span className="mission-meta">
               <span>Presupuesto <b>${m.presupuesto} USD/mes</b></span>
-              <span className="play">{m.nivel <= 2 ? 'Explorar' : progress[m.id] ? 'Reintentar' : 'Jugar'} →</span>
+              <span className="play">{progress[m.id]?.score >= 70 ? 'Visitar' : 'Explorar'} →</span>
             </span>
           </button>
         ))}
@@ -115,7 +117,7 @@ function Menu({ progress, onPlay, earned }) {
   )
 }
 
-function Game({ mission, onExit, onNext, hasNext, onResult }) {
+function Game({ mission, onExit, onNext, onResult }) {
   const stage = useRef(null)
   const [nodes, setNodes] = useState([])
   const [edges, setEdges] = useState([])
@@ -280,8 +282,7 @@ function Game({ mission, onExit, onNext, hasNext, onResult }) {
         <ResultPanel
           result={result}
           pendingStep={tutorial && !guide.ready ? guide.title : null}
-          nextLabel={tutorial ? 'Mostrarle a Doña Rosa' : 'Reto final · 2 preguntas'}
-          hasNext={hasNext}
+          nextLabel={store ? 'Reto final · 2 preguntas' : tutorial ? 'Mostrarle a Doña Rosa' : 'Volver con la Dra. Camila'}
           onClose={() => setResult(null)}
           onMenu={onExit}
           onNext={() => store ? setPhase('after') : onNext(result)}
@@ -318,8 +319,7 @@ export default function App() {
     play('accept')
     setStarting(false)
     setEarned(0)
-    if (m.nivel <= 2) setVillage({ mission: m })
-    else setMission(m)
+    setVillage({ mission: m })
   }
 
   if (starting) {
@@ -335,32 +335,32 @@ export default function App() {
     />
   }
 
+  const nextMission = village && MISSIONS[MISSIONS.indexOf(village.mission) + 1]
   if (village) return (
     <Suspense fallback={<p>Cargando la plaza…</p>}>
       <Village
-        key={village.mission.id}
+        key={village.mission.id + (village.victory ? '-victory' : '')}
         mission={village.mission}
+        completed={progress[village.mission.id]?.score >= 70}
+        nextShop={nextMission && storefronts[nextMission.id]}
+        onVisit={() => setVillage({ mission: village.mission })}
         victory={village.victory}
         onExit={() => setVillage(null)}
         onWork={startWork}
-        onNext={() => setVillage({ mission: MISSIONS[1] })}
+        onNext={() => setVillage(nextMission ? { mission: nextMission } : null)}
       />
     </Suspense>
   )
   if (!mission) return <Menu progress={progress} earned={earned} onPlay={enter} />
 
-  const idx = MISSIONS.findIndex((m) => m.id === mission.id)
   return (
     <Game
       key={mission.id}
       mission={mission}
-      hasNext={idx < MISSIONS.length - 1}
       onExit={() => setMission(null)}
       onNext={result => {
-        if (mission.id === 'panaderia') {
-          setMission(null)
-          setVillage({ mission, victory: result })
-        } else setMission(MISSIONS[idx + 1])
+        setMission(null)
+        setVillage({ mission, victory: result })
       }}
       onResult={saveResult}
     />
