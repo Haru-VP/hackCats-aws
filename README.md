@@ -1,119 +1,74 @@
 # 🏗️ Arquitecto en Apuros
 
-Juego web, en español y gratuito, para aprender a diseñar soluciones en AWS. Cada nivel es el encargo de un negocio con un problema real (una panadería que se cae en diciembre, una tienda que anota pedidos en un cuaderno, una clínica que pierde citas). El jugador arma la arquitectura conectando servicios de AWS y un **mentor con IA (Amazon Bedrock)** evalúa el diseño: nota, costo mensual estimado, pilares Well-Architected y consejos.
+![El barrio de Arquitecto en Apuros](public/barrio.webp)
 
-Proyecto para el **Hackathon AWS desde Cero** (Código Facilito + AWS).
-**Entrega: 14 de diciembre de 2026, 23:59 (UTC-6).**
+**Aprende a diseñar en AWS resolviendo encargos de un barrio en 3D.** Camina hasta el negocio, escucha al cliente y arma una solución que pueda pagar. Al probarla, verás por dónde viajan los datos y en qué punto se detienen.
 
----
+Proyecto para el **Hackathon AWS desde Cero** de Código Facilito y AWS.
 
-## 👥 Equipo y responsabilidades
+Esta rama, `design/interfaz-3d`, contiene la experiencia jugable de **Saidres**. La [rama principal](https://github.com/Haru-VP/hackCats-aws/tree/main) documenta el backend y el despliegue de **Haru-VP**. Puedes jugar las tres misiones de esta rama sin una cuenta de AWS.
 
-| Integrante | Rol | Se encarga de |
-|---|---|---|
-| _[nombre]_ | **AWS / backend** | Lambda, Bedrock (mentor IA), API Gateway, DynamoDB (progreso y ranking), S3, CloudWatch, despliegue en Amplify, diagrama de arquitectura |
-| _[nombre]_ | **Diseño y frontend 3D** | Pasar el tablero y las pantallas a 3D, experiencia visual y de juego |
-| Ambos | | Misiones nuevas, README final, video de 5 minutos |
+## 🎮 Primera partida
 
-_Desarrollado con el apoyo de Claude (Anthropic) como asistente de programación._
+1. Pulsa **Jugar**. Muévete con **WASD**, las flechas o tocando el suelo. Acércate al sobre y pulsa **E** o el botón en pantalla.
+2. Habla con Doña Rosa y acepta el encargo. Tu personaje abre el portátil y aparece el tablero.
+3. Añade servicios con un clic o arrastrándolos. Para conectar dos tarjetas, pulsa la primera y luego la segunda. Vigila el costo mensual mientras construyes.
+4. Pulsa **Probar web**. Si el recorrido se corta, revisa la tarjeta marcada o pide una pista a **Miso**. Si funciona, puedes intentar un reto extra.
+5. Pulsa **Evaluar diseño** para consultar la puntuación, las estrellas y los seis pilares de AWS Well-Architected. Al aprobar, vuelve con el cliente para ver su reacción y los cambios en el negocio.
 
----
+## 🏘️ Misiones y retos
 
-## 📍 Estado actual (12 de diciembre)
+| Negocio | Dificultad | Encargo | Presupuesto mensual | Reto opcional |
+|---|---|---|---:|---|
+| Panadería La Espiga | Tutorial | Publicar el menú y sus fotos durante los picos de diciembre | 5 USD | Conectar un dominio para la campaña de 1.000 visitas |
+| Tienda Paso Firme | Intermedio | Registrar pedidos y confirmar la compra por correo | 15 USD | Detectar errores en Black Friday |
+| Clínica Dental Sonrisas | Avanzado | Reservar citas con acceso autenticado y enviar recordatorios | 25 USD | Usar una cola para atender 200 avisos en una mañana |
 
-Hay una **versión 2D funcional** que sirve como base y como respaldo si el 3D no alcanza para la entrega.
+Cada misión también ofrece un **recorte de presupuesto**. El jugador debe mantener el servicio funcionando con menos dinero. Los costos son estimaciones didácticas y el tráfico se simula localmente mediante reglas. Las pruebas del tablero no generan tráfico en AWS.
 
-**Ya funciona:**
-- Menú con 3 misiones de dificultad creciente (panadería, tienda de tenis, clínica dental).
-- Tablero 2D: arrastrar servicios desde la paleta (o hacer clic), mover nodos, conectar (clic en un nodo y luego en otro), borrar conexiones (clic en la flecha) y nodos (tecla Supr).
-- Costo mensual estimado en vivo frente al presupuesto del cliente.
-- Evaluación local por reglas: nota de 0 a 100, estrellas, requisitos y conexiones cumplidos (con pistas), 6 pilares Well-Architected y consejos.
-- Progreso guardado en `localStorage`.
-- Punto de conexión listo para el mentor IA: si existe la variable `VITE_API_URL`, el juego llama a `POST {VITE_API_URL}/evaluate`; si falla, sigue con la evaluación local.
+## 🎨 Aportes de Saidres al diseño y al juego
 
-**Pendiente:**
-- [ ] AWS: Lambda + Bedrock para el mentor IA *(bloqueado: la cuenta de AWS tiene una política que niega todos los servicios; se está resolviendo)*
-- [ ] AWS: DynamoDB para progreso y ranking
-- [ ] AWS: despliegue en Amplify Hosting (demo en línea)
-- [ ] Frontend: versión 3D
-- [ ] Generación de misiones nuevas con IA
-- [ ] Diagrama de arquitectura, README final y video
+- **Dirección visual y sonido.** [Paleta de colores](design/paleta.html), tipografías, pantalla de carga, diálogos centrados, efectos de sonido y controles adaptados a pantallas táctiles.
+- **Barrio en Three.js.** Personaje controlable, clientes animados, encuentros en los tres negocios, celebraciones y visitas después de completar una misión. Miso sigue al personaje y celebra las entregas.
+- **Tablero interactivo.** Tarjetas de servicios, guía paso a paso en la panadería, pistas opcionales en los siguientes niveles y paquetes animados sobre las conexiones del jugador.
+- **Aprendizaje.** Paso Firme compara respuestas antes y después de diseñar, propone un caso distinto y ofrece un repaso posterior. El informe incluye los intentos, las pruebas y las pistas utilizadas.
+- **Continuidad.** El navegador guarda el progreso y los tableros por misión en `localStorage`. **Continuar** recupera el último diseño pendiente con sus conexiones y el reto activo.
 
----
+## 🚀 Ejecutar la rama 3D
 
-## 🚀 Cómo correrlo
-
-Requisitos: Node 20 o superior.
+Usa Node.js 20.19 o superior de la serie 20, o Node.js 22.12 en adelante.
 
 ```bash
-npm install
-npm run dev      # http://localhost:5173
-npm run build    # compila a dist/
+git clone --branch design/interfaz-3d https://github.com/Haru-VP/hackCats-aws.git
+cd hackCats-aws
+npm ci
+npm run dev
+```
+
+Abre la dirección local que indique Vite. Para verificar el proyecto, ejecuta lo siguiente.
+
+```bash
+node --test
 npm run lint
+npm run build
 ```
 
----
+## ☁️ Integración con AWS
 
-## 🗂️ Estructura del proyecto
+En esta rama, el evaluador local calcula la puntuación y comprueba los requisitos, el presupuesto y las conexiones. Miso ofrece pistas locales. Para activar la consulta al mentor de Amazon Bedrock, configura `VITE_API_URL` en `.env.local` con la URL base de la API y reinicia Vite.
 
-```
-src/
-├── data/
-│   ├── services.js     # Catálogo de 18 servicios AWS (nombre, categoría, color, costo estimado, descripción)
-│   └── missions.js     # Las misiones: historia, presupuesto, requisitos, flujos y bonus
-├── lib/
-│   ├── evaluate.js     # Evaluador local por reglas (no depende de la interfaz)
-│   └── mentor.js       # evaluate(): evaluación local + mentor IA si hay API
-├── components/
-│   ├── Board.jsx       # Tablero 2D (nodos, conexiones, arrastrar)  ← lo reemplaza el 3D
-│   ├── Palette.jsx     # Lista de servicios para arrastrar          ← adaptable al 3D
-│   └── ResultPanel.jsx # Ventana de resultados
-├── App.jsx             # Menú, pantalla de juego y progreso
-└── index.css           # Estilos (tema oscuro)
-```
+El cliente usa `POST /evaluate` y lee el campo `mentor` de la respuesta. Si falla la solicitud, se mantienen la evaluación y las pistas locales. La integración de esta interfaz con el backend actualizado de `main` sigue pendiente de validación conjunta.
 
----
+## 🗂️ Dónde trabajar
 
-## 🎨 Guía para el frontend 3D
-
-La idea es **cambiar solo la capa visual**. Los datos y la evaluación ya están separados de la interfaz, así que el 3D puede reutilizarlos tal cual.
-
-### Lo que se reutiliza sin tocar
-- `src/data/services.js` y `src/data/missions.js`
-- `src/lib/evaluate.js` y `src/lib/mentor.js`
-
-### El "contrato": lo único que el 3D tiene que producir
-El tablero, sea 2D o 3D, maneja dos listas. Mientras el 3D las mantenga con esta forma, la evaluación y el mentor IA funcionan sin cambios:
-
-```js
-// Servicios colocados en la escena
-nodes = [
-  { uid: 'n1', serviceId: 'lambda', x: 120, y: 80 },   // serviceId = id de services.js
-  { uid: 'n2', serviceId: 'dynamodb', x: 300, y: 80 }, // x, y (y z si quieres) son solo visuales
-]
-
-// Conexiones entre servicios (por uid)
-edges = [
-  { from: 'n1', to: 'n2' },
-]
-
-// Para evaluar:
-import { evaluate } from './lib/mentor.js'
-const resultado = await evaluate(mission, nodes, edges)
-// resultado: { score, estrellas, aprobado, costo, presupuesto,
-//              requisitos[], flujos[], bonus[], pilares[], consejos[], mentor? }
-```
-
-`ResultPanel.jsx` ya sabe mostrar ese `resultado`.
-
-### Recomendaciones
-- **No borrar la versión 2D** hasta que el 3D esté estable: es el respaldo para la demo y el video.
-- Sugerencia de librerías: `three` + `@react-three/fiber` + `@react-three/drei`, que se integran con React.
-- **Revisar la licencia** de cualquier modelo 3D, ícono o textura que se use: el reglamento prohíbe infringir derechos de terceros. Anotar las licencias en este README.
-- Cuidar el rendimiento (el jurado evalúa "rendimiento y optimización de recursos"): modelos low-poly y pocas luces.
-- El video dura máximo **5 minutos**: el 3D tiene que verse bien en una grabación de pantalla.
-
----
+| Área | Archivos |
+|---|---|
+| Inicio, misiones y progreso | [StartScreen.jsx](src/components/StartScreen.jsx) · [App.jsx](src/App.jsx) |
+| Personajes y escenarios | [Village.jsx](src/components/Village.jsx) · [villageScene.js](src/components/villageScene.js) |
+| Tablero y catálogo | [Board.jsx](src/components/Board.jsx) · [Palette.jsx](src/components/Palette.jsx) · [services.js](src/data/services.js) |
+| Encargos y simulaciones | [missions.js](src/data/missions.js) · [traffic.js](src/lib/traffic.js) · [order.js](src/lib/order.js) · [clinic.js](src/lib/clinic.js) |
+| Evaluación y aprendizaje | [evaluate.js](src/lib/evaluate.js) · [mentor.js](src/lib/mentor.js) · [KnowledgeCheck.jsx](src/components/KnowledgeCheck.jsx) |
+| Guardado y pruebas | [drafts.js](src/lib/drafts.js) · [Pruebas automáticas](test/) |
 
 ## Recursos visuales
 
@@ -123,16 +78,4 @@ const resultado = await evaluate(mission, nodes, edges)
 - La tipografía Nunito se sirve localmente con `@fontsource-variable/nunito` bajo la licencia SIL Open Font License 1.1.
 - Los títulos y botones usan Baloo 2 de `@fontsource-variable/baloo-2` bajo la licencia SIL Open Font License 1.1.
 
-## ☁️ Arquitectura AWS (planeada)
-
-| Servicio | Para qué |
-|---|---|
-| **AWS Amplify Hosting** | Publicar la web (demo en línea) |
-| **Amazon API Gateway** | API HTTP del juego (`/evaluate`, `/ranking`, `/missions`) |
-| **AWS Lambda** (Node.js) | Lógica del backend |
-| **Amazon Bedrock** | Mentor IA: evalúa diseños y genera misiones nuevas |
-| **Amazon DynamoDB** | Progreso de jugadores y ranking |
-| **Amazon S3** | Recursos del juego y diseños compartidos |
-| **Amazon CloudWatch** | Logs, métricas y alarmas |
-
-El diagrama de arquitectura se agregará aquí.
+_Desarrollado con el apoyo de Claude (Anthropic) y Codex (OpenAI) como asistentes de programación._
