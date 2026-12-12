@@ -303,6 +303,29 @@ export function createVillage(canvas, onNear, onWork, onCelebrated, store) {
   const ring = new T.Mesh(new T.RingGeometry(.78, .88, 48), new T.MeshBasicMaterial({ color: 0xfff470 }))
   ring.rotation.x = -Math.PI / 2
   scene.add(ring)
+  const trail = Array.from({ length: 10 }, () => {
+    const arrow = group(scene, 0, .025, 0)
+    for (const side of [-1, 1]) {
+      const stripe = box(arrow, 0x116378, side * .105, 0, 0, .32, .025, .14)
+      stripe.rotation.y = side * .67
+      const light = box(arrow, 0x66fff5, side * .105, .02, 0, .28, .02, .075)
+      light.rotation.y = stripe.rotation.y
+    }
+    return arrow
+  })
+  function pointTrail(time) {
+    const dx = ring.position.x - pos.x
+    const dz = ring.position.z - pos.z
+    const distance = Math.hypot(dx, dz)
+    trail.forEach((arrow, index) => {
+      const offset = .62 + index * .56
+      arrow.visible = ring.visible && !near && offset < distance - .9
+      if (!arrow.visible) return
+      arrow.position.set(pos.x + dx * offset / distance, .025, pos.z + dz * offset / distance)
+      arrow.rotation.y = Math.atan2(dx, dz)
+      arrow.scale.setScalar(reducedMotion ? 1 : 1 + .17 * Math.cos(time * 5 - index * 1.2))
+    })
+  }
   const pos = player.root.position
   const keys = new Set()
   const ray = new T.Raycaster()
@@ -428,8 +451,9 @@ export function createVillage(canvas, onNear, onWork, onCelebrated, store) {
     }
     letter.visible = tutorial
     mark.visible = step === 'client'
-    ring.visible = tutorial || mark.visible
+    ring.visible = step === 'walk' || mark.visible
     ring.position.set(tutorial ? -1.6 : 1.55, .02, tutorial ? 3.8 : 1.12)
+    pointTrail(time)
     mark.position.y = 2.97 + .12 * Math.sin(time * 3)
     letter.position.y = .62 + .1 * Math.sin(time * 3)
     client.body.position.y = .6 + .02 * Math.sin(time * 3)

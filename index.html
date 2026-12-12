@@ -3,11 +3,16 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preload" as="image" href="/barrio.webp" fetchpriority="high" />
+    <style>
+      html { background: #101e30; }
+      .boot { min-height: 100svh; display: grid; place-content: center; color: #fff1d8; font: bold 1.2rem system-ui; }
+    </style>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Arquitecto en Apuros</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div class="boot" role="status">Preparando el barrio…</div></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

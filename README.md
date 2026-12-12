@@ -117,6 +117,8 @@ const resultado = await evaluate(mission, nodes, edges)
 
 ## Recursos visuales
 
+- La ilustración de inicio en `public/barrio.webp` se generó para el juego con OpenAI ImageGen.
+
 - Las tres escenas de `public/misiones.webp` se generaron para el juego con OpenAI ImageGen.
 - La tipografía Nunito se sirve localmente con `@fontsource-variable/nunito` bajo la licencia SIL Open Font License 1.1.
 - Los títulos y botones usan Baloo 2 de `@fontsource-variable/baloo-2` bajo la licencia SIL Open Font License 1.1.

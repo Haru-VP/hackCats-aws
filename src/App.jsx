@@ -11,11 +11,22 @@ import { evaluate } from './lib/mentor.js'
 import { testOrder } from './lib/order.js'
 import { play } from './lib/sound.js'
 import SoundButton from './components/SoundButton.jsx'
+import StartScreen from './components/StartScreen.jsx'
 import { KnowledgeCheck, LearningReport } from './components/KnowledgeCheck.jsx'
 
 const PROGRESS_KEY = 'arquitecto-progreso'
 const LEARNING_KEY = 'paso-firme-aprendizaje'
-const Village = lazy(() => import('./components/Village.jsx'))
+const Village = lazy(() => import('./components/Village.jsx').catch(() => ({
+  default: function OfflineVillage({ onWork, onNext, victory, mission }) {
+    return <main className="assessment"><section className="quiz">
+      <h2>La plaza 3D no pudo cargar</h2>
+      <p>{mission.historia}</p>
+      <button className="btn primary" onClick={victory ? onNext : onWork}>
+        {victory ? 'Ir a Paso Firme' : 'Abrir el tablero'}
+      </button>
+    </section></main>
+  },
+})))
 const loadProgress = () => {
   try {
     return JSON.parse(localStorage.getItem(PROGRESS_KEY)) ?? {}
@@ -45,11 +56,15 @@ function loadCheck() {
   }
 }
 
-function Menu({ progress, onPlay }) {
+function reviewDue(record, now) {
+  return record && !record.review && now >= record.completedAt + 86400000
+}
+
+function Menu({ progress, onPlay, earned }) {
   const [lastCheck, setLastCheck] = useState(loadCheck)
   const [reviewing, setReviewing] = useState(false)
   const [now] = useState(Date.now)
-  const due = lastCheck && !lastCheck.review && now >= lastCheck.completedAt + 86400000
+  const due = reviewDue(lastCheck, now)
   const stars = MISSIONS.reduce((total, m) => total + (progress[m.id]?.estrellas ?? 0), 0)
   if (reviewing && lastCheck.review) {
     return <LearningReport record={lastCheck} onExit={() => setReviewing(false)} />
@@ -64,7 +79,10 @@ function Menu({ progress, onPlay }) {
       <div className="status">
         <strong><span className="cube" aria-hidden="true" />HackCats</strong>
         <SoundButton />
-        <span aria-label="Estrellas obtenidas">★ <b>{stars}</b> / {MISSIONS.length * 3}</span>
+        <span className={earned ? 'star-total earned' : 'star-total'} aria-label="Estrellas obtenidas">
+          ★ <b>{stars}</b> / {MISSIONS.length * 3}
+          {earned > 0 && <i>+{earned} ★</i>}
+        </span>
       </div>
       <header className="hero">
         <h1>Arquitecto <em>en Apuros</em></h1>
@@ -84,7 +102,7 @@ function Menu({ progress, onPlay }) {
             <Stars n={progress[m.id]?.estrellas ?? 0} />
             {m.id === 'tienda' && lastCheck && <span className="last-check">
               Antes {lastCheck.before}/2 · Después {lastCheck.after}/2
-              {lastCheck.review ? ` · Repaso ${lastCheck.review.filter(Boolean).length}/2` : ' · Repaso en 24 h'}
+              {lastCheck.review ? ` · Repaso ${lastCheck.review.filter(Boolean).length}/2` : due ? ' · Repaso disponible' : ' · Repaso en 24 h'}
             </span>}
             <span className="mission-meta">
               <span>Presupuesto <b>${m.presupuesto} USD/mes</b></span>
@@ -274,6 +292,9 @@ function Game({ mission, onExit, onNext, hasNext, onResult }) {
 }
 
 export default function App() {
+  const [starting, setStarting] = useState(true)
+  const [reviewAvailable] = useState(() => reviewDue(loadCheck(), Date.now()))
+  const [earned, setEarned] = useState(0)
   const [mission, setMission] = useState(null)
   const [village, setVillage] = useState(null)
   const startWork = useCallback(() => {
@@ -283,12 +304,35 @@ export default function App() {
   const [progress, setProgress] = useState(loadProgress)
 
   function saveResult(id, r) {
+    const increase = r.estrellas - (progress[id]?.estrellas ?? 0)
+    if (increase > 0) setEarned(total => total + increase)
     setProgress((p) => {
       if (p[id] && p[id].score >= r.score) return p
       const next = { ...p, [id]: { score: r.score, estrellas: r.estrellas } }
       localStorage.setItem(PROGRESS_KEY, JSON.stringify(next))
       return next
     })
+  }
+
+  function enter(m) {
+    play('accept')
+    setStarting(false)
+    setEarned(0)
+    if (m.nivel <= 2) setVillage({ mission: m })
+    else setMission(m)
+  }
+
+  if (starting) {
+    const next = MISSIONS.find(m => (progress[m.id]?.score ?? 0) < 70)
+    const destination = next ?? MISSIONS[0]
+    return <StartScreen
+      mission={destination}
+      shop={storefronts[destination.id] ?? destination.cliente}
+      returning={Boolean(next && Object.keys(progress).length)}
+      reviewAvailable={reviewAvailable}
+      onStart={enter}
+      onMenu={() => { play('tap'); setStarting(false) }}
+    />
   }
 
   if (village) return (
@@ -303,11 +347,7 @@ export default function App() {
       />
     </Suspense>
   )
-  if (!mission) return <Menu progress={progress} onPlay={m => {
-    play('accept')
-    if (m.nivel <= 2) setVillage({ mission: m })
-    else setMission(m)
-  }} />
+  if (!mission) return <Menu progress={progress} earned={earned} onPlay={enter} />
 
   const idx = MISSIONS.findIndex((m) => m.id === mission.id)
   return (
