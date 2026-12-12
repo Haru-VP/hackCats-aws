@@ -31,3 +31,23 @@ export const SERVICES = [
 ]
 
 export const SERVICE_BY_ID = Object.fromEntries(SERVICES.map((s) => [s.id, s]))
+
+// Conexiones directas que tienen sentido en una arquitectura AWS real (sin dirección).
+// Las usa el generador de misiones con IA para no enseñar conexiones incorrectas.
+export const VALID_LINKS = [
+  // Entrada y frontend
+  ['route53', 'amplify'], ['route53', 'cloudfront'], ['route53', 'elb'], ['route53', 'apigw'],
+  ['cloudfront', 's3'], ['cloudfront', 'apigw'], ['cloudfront', 'elb'], ['cloudfront', 'waf'],
+  ['amplify', 's3'], ['amplify', 'apigw'], ['amplify', 'cognito'], ['amplify', 'waf'],
+  ['apigw', 'waf'], ['apigw', 'cognito'], ['apigw', 'lambda'], ['apigw', 'sqs'], ['apigw', 'ec2'],
+  ['elb', 'ec2'], ['elb', 'waf'], ['elb', 'lambda'],
+  // Cómputo hacia datos, integración e IA
+  ...['lambda', 'ec2'].flatMap((c) =>
+    ['dynamodb', 'rds', 's3', 'sqs', 'sns', 'ses', 'bedrock', 'cloudwatch'].map((t) => [c, t]),
+  ),
+  ['cognito', 'lambda'], ['eventbridge', 'lambda'], ['eventbridge', 'sqs'], ['eventbridge', 'sns'],
+  ['sqs', 'lambda'], ['sns', 'sqs'], ['sns', 'lambda'], ['s3', 'lambda'], ['dynamodb', 'lambda'],
+]
+
+const LINK_SET = new Set(VALID_LINKS.flatMap(([a, b]) => [`${a}|${b}`, `${b}|${a}`]))
+export const isValidLink = (a, b) => LINK_SET.has(`${a}|${b}`)

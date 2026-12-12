@@ -1,38 +1,19 @@
 // Lambda única detrás de API Gateway (HTTP API).
 //   POST /evaluate  -> evalúa el diseño en el servidor + mentor IA (Bedrock) + guarda puntaje
 //   GET  /ranking   -> top 10 de una misión (DynamoDB)
+//   POST /missions/generate -> la IA crea una misión nueva, validada como resoluble
+//   GET  /missions  -> últimas misiones creadas por la IA
 //
 // Los datos de misiones/servicios y el evaluador se copian desde ../src al desplegar,
 // así frontend y backend usan exactamente las mismas reglas.
-import { DynamoDBClient, PutItemCommand, QueryCommand } from '@aws-sdk/client-dynamodb'
-import { BedrockRuntimeClient, ConverseCommand } from '@aws-sdk/client-bedrock-runtime'
-import { AssumeRoleCommand, STSClient } from '@aws-sdk/client-sts'
-import { MISSION_BY_ID } from './data/missions.js'
+import { PutItemCommand, QueryCommand } from '@aws-sdk/client-dynamodb'
+import { converse, ddb } from './clients.js'
 import { SERVICE_BY_ID } from './data/services.js'
 import { evaluateLocal } from './lib/evaluate.js'
+import { generateMission } from './generate.js'
+import { BadRequest, checkGenerationQuota, getMission, listAiMissions, publicMission, saveAiMission } from './missions-store.js'
 
 const TABLE = process.env.TABLE_NAME
-const MODEL_ID = process.env.MODEL_ID
-const BEDROCK_ROLE_ARN = process.env.BEDROCK_ROLE_ARN
-const ddb = new DynamoDBClient({})
-const sts = new STSClient({})
-
-// Cliente de Bedrock. Si hay BEDROCK_ROLE_ARN, asume ese rol (de otra cuenta con
-// Bedrock habilitado) y reutiliza las credenciales temporales hasta que estén por vencer.
-let bedrock = BEDROCK_ROLE_ARN ? null : new BedrockRuntimeClient({})
-let bedrockExpires = Infinity
-async function getBedrock() {
-  if (bedrock && Date.now() < bedrockExpires - 5 * 60_000) return bedrock
-  const { Credentials: c } = await sts.send(
-    new AssumeRoleCommand({ RoleArn: BEDROCK_ROLE_ARN, RoleSessionName: 'arquitecto-mentor', DurationSeconds: 3600 }),
-  )
-  bedrock = new BedrockRuntimeClient({
-    credentials: { accessKeyId: c.AccessKeyId, secretAccessKey: c.SecretAccessKey, sessionToken: c.SessionToken },
-  })
-  bedrockExpires = new Date(c.Expiration).getTime()
-  return bedrock
-}
-
 const MAX_NODES = 40
 
 const json = (statusCode, body) => ({
@@ -49,16 +30,34 @@ export async function handler(event) {
   try {
     if (method === 'POST' && path === '/evaluate') return await evaluateRoute(event)
     if (method === 'GET' && path === '/ranking') return await rankingRoute(event)
+    if (method === 'POST' && path === '/missions/generate') return await generateRoute(event)
+    if (method === 'GET' && path === '/missions') return json(200, { missions: await listAiMissions() })
     if (method === 'GET' && path === '/health') return json(200, { ok: true })
     return json(404, { error: 'Ruta no encontrada' })
   } catch (err) {
-    if (err instanceof BadRequest) return json(400, { error: err.message })
+    if (err instanceof BadRequest) return json(err.status ?? 400, { error: err.message })
     console.error('Error no controlado', err)
     return json(500, { error: 'Error interno' })
   }
 }
 
-class BadRequest extends Error {}
+async function generateRoute(event) {
+  const body = parseBody(event)
+  const nivel = [1, 2, 3].includes(body.nivel) ? body.nivel : 1
+  await checkGenerationQuota()
+  const started = Date.now()
+  let generated
+  try {
+    generated = await generateMission(nivel)
+  } catch (err) {
+    console.error('No se pudo generar una misión válida:', err.name, err.message)
+    throw new BadRequest('La IA no logró crear una misión válida esta vez. Intenta de nuevo.', 503)
+  }
+  const { mission, intentos } = generated
+  await saveAiMission(mission)
+  console.log(JSON.stringify({ metric: 'generate', missionId: mission.id, nivel, intentos, ms: Date.now() - started }))
+  return json(201, { mission: publicMission(mission) })
+}
 
 function parseBody(event) {
   try {
@@ -76,8 +75,8 @@ function cleanPlayer(name) {
 }
 
 // Valida y normaliza el diseño enviado por el cliente.
-function parseDesign(body) {
-  const mission = MISSION_BY_ID[body.missionId]
+async function parseDesign(body) {
+  const mission = await getMission(body.missionId)
   if (!mission) throw new BadRequest('Misión desconocida')
   if (!Array.isArray(body.nodes) || !Array.isArray(body.edges)) throw new BadRequest('Faltan nodes/edges')
   if (body.nodes.length > MAX_NODES) throw new BadRequest(`Máximo ${MAX_NODES} servicios`)
@@ -95,7 +94,7 @@ function parseDesign(body) {
 
 async function evaluateRoute(event) {
   const body = parseBody(event)
-  const { mission, nodes, edges } = parseDesign(body)
+  const { mission, nodes, edges } = await parseDesign(body)
 
   // El puntaje se calcula en el servidor: el ranking no depende de lo que diga el navegador.
   const result = evaluateLocal(mission, nodes, edges)
@@ -148,12 +147,8 @@ async function askMentor(mission, nodes, edges, result) {
     enfoque: focus,
   }
 
-  const client = await getBedrock()
-  const res = await client.send(
-    new ConverseCommand({
-      modelId: MODEL_ID,
-      system: [{
-        text:
+  const text = await converse({
+    system:
           'Eres un mentor de arquitectura en AWS, amable y claro, para principiantes que hablan español. ' +
           'Responde en español neutro, en exactamente 3 frases, sin markdown ni listas. ' +
           'Frase 1: reconoce algo concreto de "loQueHizoBien"; si está vacío, anima al jugador con calidez ' +
@@ -164,19 +159,11 @@ async function askMentor(mission, nodes, edges, result) {
           'Frase 3: un consejo accionable basado en "enfoque.ayuda". ' +
           'No menciones ningún otro problema, servicio ni mejora fuera del enfoque. No inventes precios. ' +
           'Escribe como un mentor que conversa: nunca uses etiquetas como "Enfoque:", "Frase 1:" o "Consejo:".',
-      }],
-      messages: [{ role: 'user', content: [{ text: JSON.stringify(context) }] }],
-      inferenceConfig: { maxTokens: 300, temperature: 0.2 },
-    }),
-    { abortSignal: AbortSignal.timeout(8000) },
-  )
-  const text = res.output?.message?.content
-    ?.map((c) => c.text)
-    .join('')
+    user: JSON.stringify(context),
+  })
+  return text
     .replace(/(^|[.!?]\s+)(?:enfoque|frase \d|un consejo|consejo)\s*:\s*(\p{L})/giu, (_, pre, ch) => pre + ch.toUpperCase())
     .trim()
-  if (!text) throw new Error('Respuesta vacía del modelo')
-  return text
 }
 
 // Retroalimentación de respaldo cuando Bedrock no responde.
@@ -219,7 +206,7 @@ async function saveScore(missionId, player, result) {
 
 async function rankingRoute(event) {
   const missionId = event.queryStringParameters?.missionId
-  if (!MISSION_BY_ID[missionId]) throw new BadRequest('Misión desconocida')
+  await getMission(missionId) // lanza BadRequest si no existe
   const res = await ddb.send(
     new QueryCommand({
       TableName: TABLE,

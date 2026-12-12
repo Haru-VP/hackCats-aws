@@ -1,10 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Board, { NODE_W, NODE_H } from './components/Board.jsx'
 import Palette from './components/Palette.jsx'
 import ResultPanel from './components/ResultPanel.jsx'
 import { MISSIONS } from './data/missions.js'
 import { SERVICE_BY_ID } from './data/services.js'
-import { evaluate } from './lib/mentor.js'
+import { evaluate, generateMission, listAiMissions } from './lib/mentor.js'
 
 const PROGRESS_KEY = 'arquitecto-progreso'
 const PLAYER_KEY = 'arquitecto-jugador'
@@ -23,6 +23,69 @@ function Stars({ n }) {
   return <span className="mini-stars">{[1, 2, 3].map((i) => <span key={i} className={i <= n ? 'on' : ''}>★</span>)}</span>
 }
 
+function MissionCard({ m, progress, onPlay }) {
+  return (
+    <button className={`mission-card${m.generada ? ' ai' : ''}`} onClick={() => onPlay(m)}>
+      <span className="mission-emoji">{m.emoji}</span>
+      <span className="mission-level">Nivel {m.nivel}{m.generada && <span className="ai-badge">✨ IA</span>}</span>
+      <strong>{m.titulo}</strong>
+      <span className="mission-client">{m.cliente}</span>
+      <span className="mission-meta">
+        Presupuesto: ${m.presupuesto} USD/mes
+        {progress[m.id] ? <Stars n={progress[m.id].estrellas} /> : <span className="new">Nueva</span>}
+      </span>
+    </button>
+  )
+}
+
+function AiMissions({ progress, onPlay }) {
+  const [list, setList] = useState([])
+  const [generating, setGenerating] = useState(null)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    listAiMissions().then(setList)
+  }, [])
+
+  async function create(nivel) {
+    setGenerating(nivel)
+    setError('')
+    try {
+      const m = await generateMission(nivel)
+      setList((l) => [m, ...l.filter((x) => x.id !== m.id)])
+      onPlay(m)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setGenerating(null)
+    }
+  }
+
+  return (
+    <section className="ai-section">
+      <div className="ai-head">
+        <div>
+          <h2>✨ Misiones creadas por IA</h2>
+          <p>Amazon Bedrock inventa un negocio nuevo con un problema real. Cada misión se valida para que siempre tenga solución.</p>
+        </div>
+        <div className="ai-buttons">
+          {[1, 2, 3].map((n) => (
+            <button key={n} className="btn" disabled={generating !== null} onClick={() => create(n)}>
+              {generating === n ? 'Creando…' : `Nueva nivel ${n}`}
+            </button>
+          ))}
+        </div>
+      </div>
+      {error && <p className="ai-error">{error}</p>}
+      {list.length > 0 && (
+        <div className="missions">
+          {list.map((m) => <MissionCard key={m.id} m={m} progress={progress} onPlay={onPlay} />)}
+        </div>
+      )}
+    </section>
+  )
+}
+
 function Menu({ progress, onPlay, player, setPlayer }) {
   return (
     <main className="menu">
@@ -34,20 +97,11 @@ function Menu({ progress, onPlay, player, setPlayer }) {
           <input value={player} maxLength={20} placeholder="Opcional" onChange={(e) => setPlayer(e.target.value)} />
         </label>
       </header>
+      <h2 className="section-title">Misiones de la historia</h2>
       <div className="missions">
-        {MISSIONS.map((m) => (
-          <button key={m.id} className="mission-card" onClick={() => onPlay(m)}>
-            <span className="mission-emoji">{m.emoji}</span>
-            <span className="mission-level">Nivel {m.nivel}</span>
-            <strong>{m.titulo}</strong>
-            <span className="mission-client">{m.cliente}</span>
-            <span className="mission-meta">
-              Presupuesto: ${m.presupuesto} USD/mes
-              {progress[m.id] ? <Stars n={progress[m.id].estrellas} /> : <span className="new">Nueva</span>}
-            </span>
-          </button>
-        ))}
+        {MISSIONS.map((m) => <MissionCard key={m.id} m={m} progress={progress} onPlay={onPlay} />)}
       </div>
+      <AiMissions progress={progress} onPlay={onPlay} />
     </main>
   )
 }
@@ -170,7 +224,7 @@ export default function App() {
       key={mission.id}
       mission={mission}
       player={player}
-      hasNext={idx < MISSIONS.length - 1}
+      hasNext={idx >= 0 && idx < MISSIONS.length - 1}
       onExit={() => setMission(null)}
       onNext={() => setMission(MISSIONS[idx + 1])}
       onResult={saveResult}

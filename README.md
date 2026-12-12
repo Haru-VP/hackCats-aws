@@ -36,9 +36,10 @@ Hay una **versión 2D funcional** que sirve como base y como respaldo si el 3D n
 - [x] AWS: API Gateway + Lambda + DynamoDB (ranking) + CloudWatch
 - [x] AWS: despliegue en Amplify Hosting
 - [x] AWS: mentor IA con Amazon Bedrock (Nova Lite), con respaldo por reglas
+- [x] Generación de misiones nuevas con IA (validadas como resolubles)
+- [x] Diagramas de arquitectura
 - [ ] Frontend: versión 3D
-- [ ] Generación de misiones nuevas con IA
-- [ ] Diagrama de arquitectura, README final y video
+- [ ] README final para el jurado y video
 
 ---
 
@@ -86,7 +87,11 @@ src/
 └── index.css           # Estilos (tema oscuro)
 backend/
 ├── template.yaml       # Infraestructura como código (CloudFormation)
-├── src/handler.js      # Lambda: /evaluate, /ranking, /health
+├── src/
+│   ├── handler.js      # Lambda: rutas /evaluate, /ranking, /missions, /health + mentor IA
+│   ├── generate.js     # Generación y validación de misiones con IA
+│   ├── missions-store.js # Misiones IA en DynamoDB y límite por hora
+│   └── clients.js      # Clientes AWS (DynamoDB, Bedrock vía STS)
 └── deploy.mjs          # Despliegue del backend
 scripts/
 └── deploy-frontend.mjs # Publicación en Amplify Hosting
@@ -126,6 +131,15 @@ const resultado = await evaluate(mission, nodes, edges, player)
 
 // Ranking de una misión (top 10):
 const top = await getRanking(mission.id)  // [{ player, score, estrellas, costo }]
+
+// Misiones creadas por IA (mismo formato que las de missions.js, con generada: true):
+import { generateMission, listAiMissions } from './lib/mentor.js'
+const nueva = await generateMission(2)      // nivel 1, 2 o 3; tarda ~3-6 s; lanza Error con mensaje para el jugador
+const recientes = await listAiMissions()    // últimas 12
+
+// Conexiones válidas en AWS (útil para resaltar en 3D a qué se puede conectar un servicio):
+import { isValidLink } from './data/services.js'
+isValidLink('lambda', 'dynamodb') // true
 ```
 
 `ResultPanel.jsx` ya sabe mostrar ese `resultado`.
@@ -150,7 +164,7 @@ flowchart LR
         AMP["AWS Amplify Hosting<br/>web React + CDN + HTTPS"]
         APIGW["Amazon API Gateway<br/>HTTP API"]
         L["AWS Lambda<br/>Node.js 22 · arm64"]
-        DDB[("Amazon DynamoDB<br/>ranking por misión")]
+        DDB[("Amazon DynamoDB<br/>ranking · misiones IA")]
         CW["Amazon CloudWatch<br/>logs · métricas · alarma"]
         CFN["AWS CloudFormation<br/>infraestructura como código"]
         S3[("Amazon S3<br/>artefactos de despliegue")]
@@ -162,11 +176,11 @@ flowchart LR
     end
 
     U -- "1 · carga el juego" --> AMP
-    U -- "2 · POST /evaluate<br/>GET /ranking" --> APIGW
+    U -- "2 · evaluar, ranking,<br/>crear misión" --> APIGW
     APIGW -- "3 · invoca" --> L
-    L -- "4 · guarda el mejor puntaje" --> DDB
+    L -- "4 · puntajes y misiones" --> DDB
     L -- "5 · sts:AssumeRole" --> ROLE
-    L -- "6 · Converse: mentor IA" --> BR
+    L -- "6 · Converse: mentor<br/>y misiones nuevas" --> BR
     L -. "logs y métricas" .-> CW
     CFN -. "despliega" .-> APIGW
     CFN -. "despliega" .-> L
@@ -207,15 +221,23 @@ Versiones en imagen (para presentaciones y el video): [`docs/arquitectura.png`](
 | Servicio | Para qué | Estado |
 |---|---|---|
 | **AWS Amplify Hosting** | Publicar la web (demo en línea) | ✅ |
-| **Amazon API Gateway** (HTTP API) | API del juego: `POST /evaluate`, `GET /ranking`, `GET /health` | ✅ |
+| **Amazon API Gateway** (HTTP API) | API del juego: `POST /evaluate`, `GET /ranking`, `POST /missions/generate`, `GET /missions`, `GET /health` | ✅ |
 | **AWS Lambda** (Node.js 22, arm64) | Evalúa el diseño en el servidor (el ranking no se puede falsear desde el navegador) y llama al mentor | ✅ |
-| **Amazon DynamoDB** (on-demand) | Ranking por misión; guarda solo el mejor puntaje de cada jugador | ✅ |
+| **Amazon DynamoDB** (on-demand) | Ranking por misión (solo el mejor puntaje de cada jugador), misiones generadas por IA y límite de generaciones por hora (con TTL) | ✅ |
 | **Amazon CloudWatch** | Logs con 14 días de retención, métrica por evaluación y alarma de errores | ✅ |
 | **AWS CloudFormation** | Toda la infraestructura como código (`backend/template.yaml`) | ✅ |
 | **Amazon S3** | Artefactos de despliegue | ✅ |
 | **AWS IAM** | Rol de mínimo privilegio para la Lambda | ✅ |
-| **Amazon Bedrock** (Amazon Nova Lite) | Mentor IA: retroalimentación personalizada en español | ✅ |
+| **Amazon Bedrock** (Amazon Nova Lite) | Mentor IA en español y generación de misiones nuevas | ✅ |
 | **AWS STS** | La Lambda asume un rol entre cuentas para usar Bedrock (ver nota) | ✅ |
+
+**Misiones creadas por IA, siempre resolubles y correctas:**
+1. El servidor elige el negocio (de una lista de 30) y el nivel; el jugador no escribe texto libre, así no hay prompts maliciosos ni contenido inapropiado.
+2. Bedrock propone la misión **y una solución de referencia**, usando solo servicios del catálogo.
+3. El código limpia la propuesta: solo acepta servicios intercambiables entre sí en cada requisito y solo **conexiones que existen en AWS** (`VALID_LINKS`; por ejemplo, descarta "SNS ↔ DynamoDB").
+4. La solución de referencia se evalúa con el **mismo evaluador del juego**: si no aprueba, la misión se descarta y se intenta de nuevo. El presupuesto se ajusta para que sea alcanzable.
+5. La misión se guarda en DynamoDB (con ranking propio) y la solución nunca se envía al navegador.
+6. Un contador por hora en DynamoDB (30 generaciones) protege el costo de Bedrock.
 
 **Cómo evita el mentor IA "inventar" problemas:** el evaluador por reglas decide la nota y el único tema del que hablará el mentor (lo que falta, una mejora opcional o una felicitación); Bedrock solo lo redacta de forma cercana. Si Bedrock no responde, la Lambda contesta con un mentor por reglas y el juego sigue funcionando.
 

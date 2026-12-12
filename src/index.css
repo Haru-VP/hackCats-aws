@@ -42,6 +42,18 @@ h1, h2, h3, p { margin: 0; }
 .mission-client { color: var(--muted); font-size: .9rem; }
 .mission-meta { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; font-size: .85rem; color: var(--muted); }
 .new { color: var(--accent); }
+.section-title { font-size: 1.1rem; margin-top: 40px; }
+.section-title + .missions { margin-top: 14px; }
+.ai-section { margin-top: 48px; padding-top: 28px; border-top: 1px solid var(--line); }
+.ai-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; flex-wrap: wrap; }
+.ai-head h2 { font-size: 1.1rem; }
+.ai-head p { color: var(--muted); margin-top: 6px; max-width: 560px; font-size: .92rem; line-height: 1.45; }
+.ai-buttons { display: flex; gap: 8px; }
+.ai-error { margin-top: 12px; color: #fca5a5; }
+.ai-section .missions { margin-top: 18px; }
+.mission-card.ai { border-color: #4c1d95; }
+.mission-card.ai:hover { border-color: #a78bfa; }
+.ai-badge { margin-left: 8px; padding: 1px 7px; border-radius: 999px; background: #4c1d95; color: #ddd6fe; font-size: .7rem; }
 .mini-stars span, .stars span { color: #334155; }
 .mini-stars .on, .stars .on { color: var(--accent); }
 
