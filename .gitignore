@@ -30,3 +30,10 @@ dist-ssr
 .aws/
 *.pem
 
+
+# Artefactos del backend
+backend/.build/
+backend/.build-packaged.yaml
+
+dist.zip
+

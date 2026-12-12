@@ -1,3 +1,33 @@
+import { useEffect, useState } from 'react'
+import { getRanking } from '../lib/mentor.js'
+
+const SOURCE_LABEL = {
+  ia: 'Mentor IA · Amazon Bedrock',
+  reglas: 'Mentor · reglas en AWS Lambda',
+  local: 'Evaluación sin conexión',
+}
+
+function Ranking({ missionId, player, score }) {
+  const [top, setTop] = useState(null)
+  useEffect(() => {
+    getRanking(missionId).then(setTop)
+  }, [missionId, score])
+  if (!top || top.length === 0) return null
+  return (
+    <section>
+      <h3>🏆 Ranking de esta misión</h3>
+      <ol className="ranking">
+        {top.map((r) => (
+          <li key={r.player} className={r.player === player ? 'me' : ''}>
+            <span>{r.player}</span>
+            <span>{r.score} pts · ${r.costo}/mes</span>
+          </li>
+        ))}
+      </ol>
+    </section>
+  )
+}
+
 function Check({ item }) {
   return (
     <li className={item.ok ? 'ok' : 'fail'}>
@@ -10,7 +40,7 @@ function Check({ item }) {
   )
 }
 
-export default function ResultPanel({ result, hasNext, onClose, onMenu, onNext }) {
+export default function ResultPanel({ result, missionId, player, hasNext, onClose, onMenu, onNext }) {
   const r = result
   return (
     <div className="overlay" onClick={onClose}>
@@ -29,8 +59,11 @@ export default function ResultPanel({ result, hasNext, onClose, onMenu, onNext }
             <section className="mentor">
               <h3>🧠 Tu mentor dice</h3>
               <p>{r.mentor}</p>
+              <small className="source">{SOURCE_LABEL[r.fuente] ?? ''}</small>
             </section>
           )}
+
+          <Ranking missionId={missionId} player={player} score={r.score} />
 
           <section>
             <h3>Lo que pidió el cliente</h3>

@@ -7,6 +7,7 @@ import { SERVICE_BY_ID } from './data/services.js'
 import { evaluate } from './lib/mentor.js'
 
 const PROGRESS_KEY = 'arquitecto-progreso'
+const PLAYER_KEY = 'arquitecto-jugador'
 const loadProgress = () => {
   try {
     return JSON.parse(localStorage.getItem(PROGRESS_KEY)) ?? {}
@@ -22,12 +23,16 @@ function Stars({ n }) {
   return <span className="mini-stars">{[1, 2, 3].map((i) => <span key={i} className={i <= n ? 'on' : ''}>★</span>)}</span>
 }
 
-function Menu({ progress, onPlay }) {
+function Menu({ progress, onPlay, player, setPlayer }) {
   return (
     <main className="menu">
       <header className="hero">
         <h1>🏗️ Arquitecto en Apuros</h1>
         <p>Negocios reales tienen problemas reales. Tú diseñas la solución en AWS, un mentor la evalúa y aprendes jugando, en español y gratis.</p>
+        <label className="player">
+          Tu nombre para el ranking
+          <input value={player} maxLength={20} placeholder="Opcional" onChange={(e) => setPlayer(e.target.value)} />
+        </label>
       </header>
       <div className="missions">
         {MISSIONS.map((m) => (
@@ -47,7 +52,7 @@ function Menu({ progress, onPlay }) {
   )
 }
 
-function Game({ mission, onExit, onNext, hasNext, onResult }) {
+function Game({ mission, player, onExit, onNext, hasNext, onResult }) {
   const [nodes, setNodes] = useState([])
   const [edges, setEdges] = useState([])
   const [selected, setSelected] = useState(null)
@@ -66,7 +71,7 @@ function Game({ mission, onExit, onNext, hasNext, onResult }) {
 
   async function check() {
     setLoading(true)
-    const r = await evaluate(mission, nodes, edges)
+    const r = await evaluate(mission, nodes, edges, player.trim())
     setLoading(false)
     setResult(r)
     onResult(mission.id, r)
@@ -126,6 +131,8 @@ function Game({ mission, onExit, onNext, hasNext, onResult }) {
       {result && (
         <ResultPanel
           result={result}
+          missionId={mission.id}
+          player={player.trim()}
           hasNext={hasNext}
           onClose={() => setResult(null)}
           onMenu={onExit}
@@ -139,6 +146,12 @@ function Game({ mission, onExit, onNext, hasNext, onResult }) {
 export default function App() {
   const [mission, setMission] = useState(null)
   const [progress, setProgress] = useState(loadProgress)
+  const [player, setPlayerState] = useState(() => localStorage.getItem(PLAYER_KEY) ?? '')
+
+  function setPlayer(name) {
+    setPlayerState(name)
+    localStorage.setItem(PLAYER_KEY, name)
+  }
 
   function saveResult(id, r) {
     setProgress((p) => {
@@ -149,13 +162,14 @@ export default function App() {
     })
   }
 
-  if (!mission) return <Menu progress={progress} onPlay={setMission} />
+  if (!mission) return <Menu progress={progress} onPlay={setMission} player={player} setPlayer={setPlayer} />
 
   const idx = MISSIONS.findIndex((m) => m.id === mission.id)
   return (
     <Game
       key={mission.id}
       mission={mission}
+      player={player}
       hasNext={idx < MISSIONS.length - 1}
       onExit={() => setMission(null)}
       onNext={() => setMission(MISSIONS[idx + 1])}

@@ -15,7 +15,6 @@ Proyecto para el **Hackathon AWS desde Cero** (Código Facilito + AWS).
 | _[nombre]_ | **Diseño y frontend 3D** | Pasar el tablero y las pantallas a 3D, experiencia visual y de juego |
 | Ambos | | Misiones nuevas, README final, video de 5 minutos |
 
-_Desarrollado con el apoyo de Claude (Anthropic) como asistente de programación._
 
 ---
 
@@ -29,12 +28,14 @@ Hay una **versión 2D funcional** que sirve como base y como respaldo si el 3D n
 - Costo mensual estimado en vivo frente al presupuesto del cliente.
 - Evaluación local por reglas: nota de 0 a 100, estrellas, requisitos y conexiones cumplidos (con pistas), 6 pilares Well-Architected y consejos.
 - Progreso guardado en `localStorage`.
-- Punto de conexión listo para el mentor IA: si existe la variable `VITE_API_URL`, el juego llama a `POST {VITE_API_URL}/evaluate`; si falla, sigue con la evaluación local.
+- **Backend en AWS desplegado:** API Gateway + Lambda evalúan el diseño en el servidor, el mentor responde y los puntajes se guardan en un ranking en DynamoDB. Logs y alarma en CloudWatch.
+- **Demo en línea (Amplify Hosting):** https://main.dufi3waung5se.amplifyapp.com
+- Si la API falla, el juego sigue funcionando con la evaluación local.
 
 **Pendiente:**
-- [ ] AWS: Lambda + Bedrock para el mentor IA *(bloqueado: la cuenta de AWS tiene una política que niega todos los servicios; se está resolviendo)*
-- [ ] AWS: DynamoDB para progreso y ranking
-- [ ] AWS: despliegue en Amplify Hosting (demo en línea)
+- [x] AWS: API Gateway + Lambda + DynamoDB (ranking) + CloudWatch
+- [x] AWS: despliegue en Amplify Hosting
+- [ ] AWS: mentor IA con Bedrock. *El código ya está desplegado; AWS aún no habilita Bedrock en la cuenta (caso de soporte abierto). Mientras tanto, la Lambda responde con un mentor por reglas.*
 - [ ] Frontend: versión 3D
 - [ ] Generación de misiones nuevas con IA
 - [ ] Diagrama de arquitectura, README final y video
@@ -52,6 +53,19 @@ npm run build    # compila a dist/
 npm run lint
 ```
 
+Para que el juego local use la API real, crea un archivo `.env.local` en la raíz con:
+```
+VITE_API_URL=https://0l5k8yu2m2.execute-api.us-east-2.amazonaws.com
+```
+(Sin ese archivo, el juego funciona igual, solo con evaluación local.)
+
+### Desplegar (solo quien tiene acceso a la cuenta AWS)
+Requiere AWS CLI con un perfil `hackathon` (credenciales MFA temporales).
+```bash
+node backend/deploy.mjs            # backend: CloudFormation (API, Lambda, DynamoDB, CloudWatch)
+node scripts/deploy-frontend.mjs   # frontend: compila y publica en Amplify Hosting
+```
+
 ---
 
 ## 🗂️ Estructura del proyecto
@@ -63,13 +77,19 @@ src/
 │   └── missions.js     # Las misiones: historia, presupuesto, requisitos, flujos y bonus
 ├── lib/
 │   ├── evaluate.js     # Evaluador local por reglas (no depende de la interfaz)
-│   └── mentor.js       # evaluate(): evaluación local + mentor IA si hay API
+│   └── mentor.js       # evaluate() y getRanking(): llaman a la API, con respaldo local
 ├── components/
 │   ├── Board.jsx       # Tablero 2D (nodos, conexiones, arrastrar)  ← lo reemplaza el 3D
 │   ├── Palette.jsx     # Lista de servicios para arrastrar          ← adaptable al 3D
 │   └── ResultPanel.jsx # Ventana de resultados
 ├── App.jsx             # Menú, pantalla de juego y progreso
 └── index.css           # Estilos (tema oscuro)
+backend/
+├── template.yaml       # Infraestructura como código (CloudFormation)
+├── src/handler.js      # Lambda: /evaluate, /ranking, /health
+└── deploy.mjs          # Despliegue del backend
+scripts/
+└── deploy-frontend.mjs # Publicación en Amplify Hosting
 ```
 
 ---
@@ -97,11 +117,15 @@ edges = [
   { from: 'n1', to: 'n2' },
 ]
 
-// Para evaluar:
-import { evaluate } from './lib/mentor.js'
-const resultado = await evaluate(mission, nodes, edges)
+// Para evaluar (player es opcional: si viene, el puntaje entra al ranking):
+import { evaluate, getRanking } from './lib/mentor.js'
+const resultado = await evaluate(mission, nodes, edges, player)
 // resultado: { score, estrellas, aprobado, costo, presupuesto,
-//              requisitos[], flujos[], bonus[], pilares[], consejos[], mentor? }
+//              requisitos[], flujos[], bonus[], pilares[], consejos[],
+//              mentor?, fuente: 'ia' | 'reglas' | 'local' }
+
+// Ranking de una misión (top 10):
+const top = await getRanking(mission.id)  // [{ player, score, estrellas, costo }]
 ```
 
 `ResultPanel.jsx` ya sabe mostrar ese `resultado`.
@@ -115,16 +139,20 @@ const resultado = await evaluate(mission, nodes, edges)
 
 ---
 
-## ☁️ Arquitectura AWS (planeada)
+## ☁️ Arquitectura AWS (región us-east-2)
 
-| Servicio | Para qué |
-|---|---|
-| **AWS Amplify Hosting** | Publicar la web (demo en línea) |
-| **Amazon API Gateway** | API HTTP del juego (`/evaluate`, `/ranking`, `/missions`) |
-| **AWS Lambda** (Node.js) | Lógica del backend |
-| **Amazon Bedrock** | Mentor IA: evalúa diseños y genera misiones nuevas |
-| **Amazon DynamoDB** | Progreso de jugadores y ranking |
-| **Amazon S3** | Recursos del juego y diseños compartidos |
-| **Amazon CloudWatch** | Logs, métricas y alarmas |
+| Servicio | Para qué | Estado |
+|---|---|---|
+| **AWS Amplify Hosting** | Publicar la web (demo en línea) | ✅ |
+| **Amazon API Gateway** (HTTP API) | API del juego: `POST /evaluate`, `GET /ranking`, `GET /health` | ✅ |
+| **AWS Lambda** (Node.js 22, arm64) | Evalúa el diseño en el servidor (el ranking no se puede falsear desde el navegador) y llama al mentor | ✅ |
+| **Amazon DynamoDB** (on-demand) | Ranking por misión; guarda solo el mejor puntaje de cada jugador | ✅ |
+| **Amazon CloudWatch** | Logs con 14 días de retención, métrica por evaluación y alarma de errores | ✅ |
+| **AWS CloudFormation** | Toda la infraestructura como código (`backend/template.yaml`) | ✅ |
+| **Amazon S3** | Artefactos de despliegue | ✅ |
+| **AWS IAM** | Rol de mínimo privilegio para la Lambda | ✅ |
+| **Amazon Bedrock** (Amazon Nova Lite) | Mentor IA: retroalimentación personalizada | ⏳ código listo, a la espera de que AWS habilite la cuenta |
+
+Flujo: `Navegador (Amplify) → API Gateway → Lambda → DynamoDB / Bedrock`, con logs en CloudWatch.
 
 El diagrama de arquitectura se agregará aquí.
