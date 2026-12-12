@@ -8,17 +8,21 @@ const objectives = {
   work: 'Preparando tu computadora…',
 }
 
-export default function Village({ onExit, onWork }) {
+export default function Village({ onExit, onWork, victory, onNext }) {
   const canvas = useRef(null)
   const scene = useRef(null)
-  const [step, setStep] = useState(() => localStorage.getItem('espiga-tutorial') ? 'bakery' : 'walk')
+  const [step, setStep] = useState(() => {
+    if (victory) return 'celebrate'
+    return localStorage.getItem('espiga-tutorial') ? 'bakery' : 'walk'
+  })
+  const [celebrated, setCelebrated] = useState(false)
   const [near, setNear] = useState(false)
   const [answer, setAnswer] = useState('')
   const [failed, setFailed] = useState(false)
 
   useEffect(() => {
     try {
-      scene.current = createVillage(canvas.current, setNear, onWork)
+      scene.current = createVillage(canvas.current, setNear, onWork, () => setCelebrated(true))
     } catch (error) {
       console.error(error)
       const fallback = requestAnimationFrame(() => setFailed(true))
@@ -50,8 +54,8 @@ export default function Village({ onExit, onWork }) {
   const walking = step === 'walk' || step === 'bakery'
   const tutorial = step === 'walk' || step === 'lesson'
   return (
-    <main className="village">
-      <canvas ref={canvas} aria-label="Plaza de La Espiga. Camina con WASD, las flechas o tocando el suelo." />
+    <main className={`village ${step}`}>
+      <canvas ref={canvas} aria-label={victory ? 'Doña Rosa celebra tu solución' : 'Plaza de La Espiga. Camina con WASD, las flechas o tocando el suelo.'} />
       <header>
         <button className="btn" onClick={onExit}>← Misiones</button>
         {walking && <button className="btn" onClick={() => {
@@ -60,7 +64,17 @@ export default function Village({ onExit, onWork }) {
           else setStep('walk')
         }}>{tutorial ? 'Saltar tutorial' : 'Repetir tutorial'}</button>}
       </header>
-      {failed ? (
+      {victory ? (
+        (celebrated || failed) && <section className="dialogue victory" aria-live="polite">
+          <small>Doña Rosa · Misión cumplida</small>
+          <div className="stars" aria-label={`${victory.estrellas} de 3 estrellas`}>
+            {[1, 2, 3].map(i => <span key={i} className={i <= victory.estrellas ? 'on' : ''}>★</span>)}
+          </div>
+          <h2>¡Lo logramos!</h2>
+          <p>¡Gracias por ayudarme con la web! Te guardé un roscón. Andrés, el de la tienda de tenis, también necesita tu ayuda.</p>
+          <button className="btn primary" onClick={onNext}>Misión 2 · Paso Firme →</button>
+        </section>
+      ) : failed ? (
         <section className="dialogue">
           <p>Tu navegador no pudo abrir la plaza 3D.</p>
           <button className="btn primary" onClick={onWork}>Ir al tablero de La Espiga</button>
@@ -94,7 +108,7 @@ export default function Village({ onExit, onWork }) {
         <section className="dialogue">
           <small>Doña Rosa · Panadería La Espiga</small>
           <h2>¡En diciembre se me cae la página!</h2>
-          <p>Todos entran a ver los roscones al mismo tiempo. Necesito publicar el menú y las fotos sin que la web se frene. No sé administrar servidores y tengo <b>5 USD al mes</b>. ¿Me ayudas?</p>
+          <p>Todos entran a ver los roscones a la vez. ¿Me ayudas a publicar el menú y las fotos sin que se caiga la web? Tengo <b>5 USD al mes</b> y no sé administrar servidores.</p>
           <div className="choices">
             <button className="btn ghost" onClick={() => setStep('bakery')}>Ahora no</button>
             <button className="btn primary" onClick={() => setStep('work')}>Aceptar misión →</button>

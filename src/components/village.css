@@ -15,8 +15,44 @@
 .village kbd { border: 1px solid; padding: 1px 6px; border-radius: 5px; margin-left: 6px; }
 .choices { display: flex; gap: 10px; flex-wrap: wrap; }
 .choices button { flex: auto; }
+.village .dialogue {
+  top: 60%; bottom: auto; transform: translate(-50%, -50%);
+  max-height: 73dvh; width: min(92%, 610px); padding: 24px 32px 28px;
+  text-align: center; justify-items: center; gap: 14px;
+  background: #fff2d9; color: var(--bg); border: 4px solid var(--bg);
+  box-shadow: inset 0 0 0 4px #fffaf0, 0 7px 0 var(--bg), 0 16px 28px #45261655;
+  border-radius: 28px;
+}
+.lesson .dialogue { top: 50%; max-height: 82dvh; }
+.dialogue small {
+  background: var(--bg); color: var(--accent); padding: 6px 16px; border-radius: 18px;
+  font-size: .8rem; letter-spacing: .055em;
+}
+.dialogue h2 { font-size: clamp(1.55rem, 3vw, 2.05rem); text-wrap: balance; }
+.dialogue p { color: #304557; font-size: 1.06rem; line-height: 1.48; font-weight: 650; text-wrap: pretty; }
+.dialogue b { color: #80420b; white-space: nowrap; }
+.dialogue .btn {
+  border-radius: 14px; border: 2px solid var(--bg); padding: 11px 18px;
+  font-size: 1.08rem; font-weight: 800; color: var(--bg); background: #fffcf5;
+  box-shadow: 0 4px var(--bg);
+}
+.dialogue .primary { background: var(--accent); }
+.dialogue .btn:hover { background: #ffe094; border-color: var(--bg); }
+.dialogue .btn:active { box-shadow: 0 1px var(--bg); }
+.dialogue .choices { width: 100%; margin-top: 4px; }
+.victory .stars { line-height: 1; font-size: 2.35rem; }
+.victory .stars span:not(.on) { color: #cbbfa9; }
 @media (max-width: 600px) {
   .village { font-size: .89rem; }
   .village :is(.dialogue,.quest) { padding: 14px; bottom: 2%; }
   .village kbd { display: none; }
+  .village .dialogue { bottom: auto; padding: 16px 14px 21px; gap: 10px; }
+  .dialogue p { font-size: .98rem; }
+  .dialogue .btn { font-size: 1rem; padding: 10px; }
+  .dialogue small { font-size: .69rem; padding: 5px 10px; }
+}
+@media (max-height: 580px) {
+  .village .dialogue { top: 54%; max-height: 84dvh; gap: 7px; padding: 12px 18px 18px; }
+  .dialogue h2 { font-size: 1.4rem; }
+  .dialogue p { font-size: .92rem; }
 }

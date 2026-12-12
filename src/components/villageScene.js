@@ -8,7 +8,7 @@ const red = 0xe84f38
 const mint = 0x24b9aa
 const gold = 0xffae2f
 
-export function createVillage(canvas, onNear, onWork) {
+export function createVillage(canvas, onNear, onWork, onCelebrated) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true })
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6))
   renderer.shadowMap.enabled = true
@@ -175,7 +175,7 @@ export function createVillage(canvas, onNear, onWork) {
       legs.push(leg)
       ball(body, hair, side * .28, 1.24, .3, .47, .28, .33).rotation.z = -side * .5
     }
-    ball(body, wood, 0, .79, .498, .115, .04, .03)
+    const mouth = ball(body, wood, 0, .79, .498, .115, .04, .03)
     if (baker) {
       box(body, cream, 0, .2, .275, .5, .58, .1)
       box(body, cream, 0, 1.43, 0, .91, .26, .78)
@@ -186,10 +186,58 @@ export function createVillage(canvas, onNear, onWork) {
       box(body, ink, 0, .28, -.31, .59, .63, .28)
       box(body, gold, 0, .23, -.47, .43, .29, .075)
     }
-    return { root, body, arms, legs }
+    return { root, body, arms, legs, mouth }
   }
   const player = character(0, 5, false)
   const rosa = character(1.55, 1.12, true)
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  let celebrationTime = 0
+  let celebrationDone = false
+  let portrait = 0
+  const confetti = []
+  function startCelebration() {
+    player.root.position.set(.12, 0, 1.52)
+    player.root.rotation.y = 1.05
+    rosa.root.rotation.y = -.42
+    rosa.mouth.visible = false
+    const smile = new T.TorusGeometry(.105, .021, 8, 20, Math.PI)
+    shape(rosa.body, smile, 0x58292b, 0, .86, .504, 1, .8, 1).rotation.z = Math.PI
+    if (reducedMotion) return
+    const colors = [red, gold, mint, cream, 0xb376ff]
+    const geometry = new T.BoxGeometry(1, 1, 1)
+    for (let i = 0; i < 44; i++) {
+      const piece = shape(scene, geometry, colors[i % colors.length], 0, 0, 0, .08, .16, .025)
+      piece.castShadow = false
+      confetti.push(piece)
+    }
+  }
+  function celebrate(dt) {
+    celebrationTime += dt
+    const t = celebrationTime
+    const jump = Math.max(0, t - .18)
+    const phase = (jump % .62) / .62
+    const lift = reducedMotion || jump > 1.24 ? 0 : 4 * phase * (1 - phase)
+    rosa.root.position.y = lift * (jump < .62 ? .5 : .32)
+    rosa.body.rotation.z = reducedMotion ? 0 : Math.sin(t * 5) * .055
+    const cheer = reducedMotion ? 1 : T.MathUtils.smoothstep(t, .06, .36)
+    for (let i = 0; i < 2; i++) {
+      rosa.arms[i].rotation.z = (i ? 1 : -1) * cheer * (2.22 + .3 * lift)
+      rosa.legs[i].rotation.x = .62 * lift
+    }
+    player.arms[1].rotation.z = cheer * (reducedMotion ? 1.9 : 1.9 + .23 * Math.sin(t * 9))
+    confetti.forEach((piece, i) => {
+      const age = t - .24 - (i % 4) * .12
+      const side = i % 2 ? 1 : -1
+      const y = 1.7 + age * (3 + i % 7 * .46) - 4.8 * age * age
+      piece.visible = age >= 0 && y > 0
+      piece.position.set(.9 + side * (1.45 + age * (Math.sin(i * 53) * 3)), y, 1.6 + Math.sin(i) * 1.2)
+      piece.rotation.set(i + age * 6, age * 4, age * 8)
+    })
+    if (!celebrationDone && (t >= 1.48 || reducedMotion)) {
+      celebrationDone = true
+      onCelebrated()
+    }
+  }
   const letter = group(scene, -1.6, .55, 3.8)
   box(letter, cream, 0, 0, 0, .94, .62, .11)
   for (const side of [-1, 1]) box(letter, wood, side * .22, .12, .064, .55, .035, .02).rotation.z = side * .58
@@ -338,13 +386,23 @@ export function createVillage(canvas, onNear, onWork) {
       player.legs[i].rotation.x = stride - sit * 1.46
       player.arms[i].rotation.x = -stride - sit * (1.32 + .11 * Math.sin(time * 16 + i * 3))
     }
-    const height = T.MathUtils.lerp(Math.max(10.35, 6.5 / aspect), 4.55, zoom)
+    const celebrating = step === 'celebrate'
+    if (celebrating) celebrate(dt)
+    const closeUp = step === 'talk' || celebrating
+    portrait = T.MathUtils.damp(portrait, closeUp ? 1 : 0, 9, dt)
+    const portraitHeight = Math.max(7.7, 4.6 / aspect)
+    const distance = T.MathUtils.lerp(Math.max(10.35, 6.5 / aspect), portraitHeight, portrait)
+    const height = T.MathUtils.lerp(distance, 4.55, zoom)
     const focus = new T.Vector3(pos.x * (aspect < 1 ? .64 : .25), 1.52, 2.3 + (pos.z - 3) * .45)
-    if (step === 'talk') focus.set(1, .92, 1.92)
+    const shift = celebrating && !reducedMotion
+      ? T.MathUtils.lerp(.075, .285, T.MathUtils.smoothstep(celebrationTime, 1.18, 1.72))
+      : .285
+    focus.lerp(new T.Vector3(.88, 1.15, 1.45), portrait)
     focus.lerp(new T.Vector3(deskX, .93, 1.52), zoom)
-    camera.top = height / 2
-    camera.bottom = -camera.top
-    camera.right = camera.top * aspect
+    const offset = height * shift * portrait
+    camera.top = height / 2 - offset
+    camera.bottom = -height / 2 - offset
+    camera.right = height / 2 * aspect
     camera.left = -camera.right
     camera.position.copy(focus).add(new T.Vector3(zoom * 9, 9 - zoom * 3, 16 - zoom * 8))
     camera.lookAt(focus)
@@ -355,6 +413,10 @@ export function createVillage(canvas, onNear, onWork) {
   return {
     setStep(value) {
       step = value
+      if (value === 'celebrate') {
+        portrait = 1
+        startCelebration()
+      }
       if (value === 'walk' || value === 'bakery') {
         near = false
         onNear(false)

@@ -10,7 +10,7 @@ function Check({ item }) {
   )
 }
 
-export default function ResultPanel({ result, hasNext, onClose, onMenu, onNext }) {
+export default function ResultPanel({ result, hasNext, nextLabel, onClose, onMenu, onNext }) {
   const r = result
   return (
     <div className="overlay" onClick={onClose}>
@@ -75,7 +75,7 @@ export default function ResultPanel({ result, hasNext, onClose, onMenu, onNext }
         <footer className="result-actions">
           <button className="btn ghost" onClick={onMenu}>Volver a misiones</button>
           <button className="btn ghost" onClick={onClose}>Seguir mejorando</button>
-          {r.aprobado && hasNext && <button className="btn primary" onClick={onNext}>Siguiente misión →</button>}
+          {r.aprobado && hasNext && <button className="btn primary" onClick={onNext}>{nextLabel} →</button>}
         </footer>
       </div>
     </div>

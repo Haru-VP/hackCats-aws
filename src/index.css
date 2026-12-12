@@ -24,6 +24,31 @@
 * { box-sizing: border-box; }
 body { margin: 0; min-height: 100vh; }
 button { font: inherit; color: inherit; cursor: pointer; }
+:is(.village h2, .village button, .score, .result-actions button, .play, .mission-card strong) {
+  font-family: 'Baloo 2 Variable', 'Nunito Variable', sans-serif;
+  font-weight: 800;
+  line-height: 1.18;
+}
+.btn:active:not(:disabled), .mission-card:active .play { transform: translateY(3px); }
+.result, .dialogue { animation: panel-in .32s cubic-bezier(.2,.9,.32,1.32) both; }
+.stars .on {
+  display: inline-block;
+  animation: star-in .4s cubic-bezier(.17,.9,.4,1.6) both;
+  text-shadow: 0 3px #a75917;
+}
+.stars .on:nth-child(2) { animation-delay: .13s; }
+.stars .on:nth-child(3) { animation-delay: .26s; }
+@keyframes panel-in {
+  from { opacity: 0; scale: .92; translate: 0 16px; }
+  to { opacity: 1; scale: 1; translate: 0; }
+}
+@keyframes star-in {
+  from { scale: 0; rotate: -28deg; }
+  to { scale: 1; rotate: 0deg; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .result, .dialogue, .stars .on { animation: none; }
+}
 h1, h2, h3, p { margin: 0; }
 
 .btn { border: 1px solid var(--line); background: var(--panel-2); padding: 8px 14px; border-radius: 8px; }

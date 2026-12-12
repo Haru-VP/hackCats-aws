@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useRef, useState } from 'react'
 import '@fontsource-variable/nunito'
+import '@fontsource-variable/baloo-2'
 import Board, { NODE_W, NODE_H } from './components/Board.jsx'
 import Palette from './components/Palette.jsx'
 import ResultPanel from './components/ResultPanel.jsx'
@@ -164,10 +165,11 @@ function Game({ mission, onExit, onNext, hasNext, onResult }) {
       {result && (
         <ResultPanel
           result={result}
+          nextLabel={mission.id === 'panaderia' ? 'Mostrarle a Doña Rosa' : 'Siguiente misión'}
           hasNext={hasNext}
           onClose={() => setResult(null)}
           onMenu={onExit}
-          onNext={onNext}
+          onNext={() => onNext(result)}
         />
       )}
     </div>
@@ -176,9 +178,9 @@ function Game({ mission, onExit, onNext, hasNext, onResult }) {
 
 export default function App() {
   const [mission, setMission] = useState(null)
-  const [exploring, setExploring] = useState(false)
+  const [village, setVillage] = useState(null)
   const startWork = useCallback(() => {
-    setExploring(false)
+    setVillage(null)
     setMission(MISSIONS[0])
   }, [])
   const [progress, setProgress] = useState(loadProgress)
@@ -192,13 +194,21 @@ export default function App() {
     })
   }
 
-  if (exploring) return (
+  if (village) return (
     <Suspense fallback={<p>Cargando la plaza…</p>}>
-      <Village onExit={() => setExploring(false)} onWork={startWork} />
+      <Village
+        victory={village.victory}
+        onExit={() => setVillage(null)}
+        onWork={startWork}
+        onNext={() => {
+          setVillage(null)
+          setMission(MISSIONS[1])
+        }}
+      />
     </Suspense>
   )
   if (!mission) return <Menu progress={progress} onPlay={m => {
-    if (m.id === 'panaderia') setExploring(true)
+    if (m.id === 'panaderia') setVillage({})
     else setMission(m)
   }} />
 
@@ -209,7 +219,12 @@ export default function App() {
       mission={mission}
       hasNext={idx < MISSIONS.length - 1}
       onExit={() => setMission(null)}
-      onNext={() => setMission(MISSIONS[idx + 1])}
+      onNext={result => {
+        if (mission.id === 'panaderia') {
+          setMission(null)
+          setVillage({ victory: result })
+        } else setMission(MISSIONS[idx + 1])
+      }}
       onResult={saveResult}
     />
   )
