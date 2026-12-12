@@ -18,7 +18,7 @@ export default function ResultPanel({ result, pendingStep, nextLabel, onClose, o
         <header className={`result-head ${r.aprobado ? 'pass' : 'retry'}`}>
           <div className="stars">{[1, 2, 3].map((i) => <span key={i} className={i <= r.estrellas ? 'on' : ''}>★</span>)}</div>
           <div className="score">{r.score}<small>/100</small></div>
-          <p>{r.aprobado ? '¡Puntuación aprobada!' : 'Al cliente todavía le preocupan algunas cosas.'}</p>
+          <p>{r.aprobado ? '¡Puntuación aprobada!' : r.blockers.join(' ')}</p>
           {pendingStep && <p className="pending-step">Paso pendiente de la guía · {pendingStep}</p>}
           <p className={`cost ${r.costo > r.presupuesto ? 'over' : ''}`}>
             Costo estimado: <strong>${r.costo} USD/mes</strong> · Presupuesto: ${r.presupuesto} USD/mes

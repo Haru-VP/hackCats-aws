@@ -2,8 +2,7 @@ import { useEffect, useRef } from 'react'
 import { CATEGORIES, SERVICE_BY_ID } from '../data/services.js'
 import { play } from '../lib/sound.js'
 
-export const NODE_W = 140
-export const NODE_H = 96
+import { NODE_W, NODE_H, overlaps } from '../lib/layout.js'
 
 const center = (n) => ({ x: n.x + NODE_W / 2, y: n.y + NODE_H / 2 })
 
@@ -47,6 +46,11 @@ export default function Board({ nodes, setNodes, edges, setEdges, selected, setS
     setSelected(null)
   }
 
+  function removeEdge(edge) {
+    play('remove')
+    setEdges(es => es.filter(x => x !== edge))
+  }
+
   function clickNode(uid) {
     if (selected && selected !== uid) {
       const exists = edges.find(
@@ -66,7 +70,7 @@ export default function Board({ nodes, setNodes, edges, setEdges, selected, setS
   }
 
   function onPointerDown(e, node) {
-    if (e.button !== 0) return
+    if (e.button !== 0 || !e.isPrimary) return
     e.stopPropagation()
     e.currentTarget.setPointerCapture(e.pointerId)
     drag.current = { uid: node.uid, sx: e.clientX, sy: e.clientY, ox: node.x, oy: node.y, moved: false }
@@ -80,31 +84,39 @@ export default function Board({ nodes, setNodes, edges, setEdges, selected, setS
     if (!d.moved && Math.hypot(dx, dy) < 4) return
     d.moved = true
     const board = boardRef.current
-    const maxX = board.scrollWidth - NODE_W
-    const maxY = board.scrollHeight - NODE_H
+    const maxX = board.scrollWidth - NODE_W - 16
+    const maxY = board.scrollHeight - NODE_H - 36
     setNodes((ns) =>
       ns.map((n) =>
         n.uid === d.uid
-          ? { ...n, x: Math.max(0, Math.min(maxX, d.ox + dx)), y: Math.max(0, Math.min(maxY, d.oy + dy)) }
+          ? { ...n, x: Math.max(16, Math.min(maxX, d.ox + dx)), y: Math.max(36, Math.min(maxY, d.oy + dy)) }
           : n,
       ),
     )
   }
 
-  function onPointerUp() {
+  function endDrag(cancelled = false) {
     const d = drag.current
     drag.current = null
-    if (d && !d.moved) clickNode(d.uid)
+    if (!d) return
+    if (!d.moved && !cancelled) clickNode(d.uid)
+    if (d.moved) {
+      setNodes(ns => {
+        const moved = ns.find(n => n.uid === d.uid)
+        if (!moved || (!cancelled && !overlaps(ns, moved))) return ns
+        return ns.map(n => n.uid === d.uid ? { ...n, x: d.ox, y: d.oy } : n)
+      })
+    }
   }
 
   function onDrop(e) {
     e.preventDefault()
     const serviceId = e.dataTransfer.getData('text/plain')
-    if (!SERVICE_BY_ID[serviceId]) return
+    if (!Object.hasOwn(SERVICE_BY_ID, serviceId)) return
     const rect = boardRef.current.getBoundingClientRect()
     onAdd(serviceId, {
-      x: Math.max(0, e.clientX - rect.left + boardRef.current.scrollLeft - NODE_W / 2),
-      y: Math.max(0, e.clientY - rect.top + boardRef.current.scrollTop - NODE_H / 2),
+      x: Math.max(16, e.clientX - rect.left + boardRef.current.scrollLeft - NODE_W / 2),
+      y: Math.max(36, e.clientY - rect.top + boardRef.current.scrollTop - NODE_H / 2),
     })
   }
 
@@ -136,10 +148,15 @@ export default function Board({ nodes, setNodes, edges, setEdges, selected, setS
             if (!a || !b) return null
             const p = edgePoints(a, b)
             return (
-              <g key={`${e.from}-${e.to}`} className="edge" onPointerDown={(ev) => ev.stopPropagation()}
-                onClick={() => {
-                  play('remove')
-                  setEdges(es => es.filter(x => x !== e))
+              <g key={`${e.from}-${e.to}`} className="edge" role="button" tabIndex={0}
+                aria-label={`Quitar conexión entre ${SERVICE_BY_ID[a.serviceId].name} y ${SERVICE_BY_ID[b.serviceId].name}`}
+                onPointerDown={ev => ev.stopPropagation()}
+                onClick={() => removeEdge(e)}
+                onKeyDown={event => {
+                  if (!['Enter', ' ', 'Delete', 'Backspace'].includes(event.key)) return
+                  event.preventDefault()
+                  event.stopPropagation()
+                  removeEdge(e)
                 }}>
                 <title>Clic para borrar la conexión</title>
                 <line {...p} className="edge-hit" />
@@ -162,8 +179,8 @@ export default function Board({ nodes, setNodes, edges, setEdges, selected, setS
               style={{ left: n.x, top: n.y, width: NODE_W, height: NODE_H, '--c': color }}
               onPointerDown={(e) => onPointerDown(e, n)}
               onPointerMove={onPointerMove}
-              onPointerUp={onPointerUp}
-              onPointerCancel={() => { drag.current = null }}
+              onPointerUp={() => endDrag()}
+              onPointerCancel={() => endDrag(true)}
               title={s.desc}
             >
               <button className="node-content" aria-pressed={isSel}

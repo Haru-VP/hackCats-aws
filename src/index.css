@@ -163,9 +163,15 @@ h1, h2, h3, p { margin: 0; }
 .guide h2, .board-empty strong { font: 800 1.6rem/1.25 'Baloo 2 Variable', sans-serif; color: var(--text); }
 .guide p { color: var(--muted); }
 .guide .primary, .toolbar .ready { font-weight: 900; padding: 12px 18px; box-shadow: 0 4px #b46722; flex: none; }
-.brief { padding: 14px 18px; border-bottom: 1px solid var(--line); background: var(--panel-2); line-height: 1.45; font-size: .92rem; }
+.brief {
+  padding: 22px; border: 1px solid var(--line); background: var(--panel-2);
+  line-height: 1.45; color: var(--text); width: min(94vw, 640px);
+  max-height: 88dvh; overflow: auto; border-radius: 18px;
+}
+.brief::backdrop { background: #061324bb; }
+.brief .btn { margin-top: 16px; }
+.brief ul { margin: 14px 0; padding-left: 20px; color: var(--muted); }
 .brief-client { color: var(--accent); margin-bottom: 4px; }
-.brief ul { margin: 8px 0 0; padding-left: 20px; columns: 2; color: var(--muted); }
 
 .board {
   flex: 1; position: relative; overflow: auto;
@@ -179,7 +185,7 @@ h1, h2, h3, p { margin: 0; }
 .edge-hit { stroke: transparent; stroke-width: 14; }
 .edge-line { stroke: var(--cyan); stroke-width: 3; }
 .preview-link { stroke: var(--accent); stroke-width: 3; stroke-dasharray: 6 5; pointer-events: none; }
-.edge:hover .edge-line { stroke: var(--bad); }
+.edge:is(:hover, :focus-visible) .edge-line { stroke: var(--bad); }
 
 .node {
   position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
@@ -237,7 +243,6 @@ h1, h2, h3, p { margin: 0; }
 
 .budget progress { display: block; width: 100%; height: 7px; accent-color: var(--ok); }
 .over progress { accent-color: var(--bad); }
-.brief { max-height: 32dvh; overflow: auto; }
 .stage { min-height: 0; }
 @media (max-width: 760px) {
   .palette input { width: 155px; flex: none; }
@@ -262,12 +267,35 @@ h1, h2, h3, p { margin: 0; }
   .guide h2, .board-empty strong { font-size: 1.18rem; }
   .guide p { font-size: .88rem; }
   .guide .primary, .toolbar .ready { padding: 7px 10px; }
-  .brief { flex-shrink: 0; }
   .board-empty { top: 0; font-size: .85rem; }
-  .brief { max-height: 24dvh; }
 
   .workspace { flex-direction: column; }
   .palette { width: auto; max-height: 34vh; border-right: none; border-bottom: 1px solid var(--line); }
-  .brief ul { columns: 1; }
   .pillar { grid-template-columns: 130px 1fr 28px; }
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  .workspace { flex-direction: row; }
+  .palette { display: block; width: 30vw; flex: none; max-height: none; padding: 8px; }
+  .palette section { display: block; }
+  .palette h2, .palette h3, .palette-desc, .toolbar-help, .topbar-title strong { display: none; }
+  .palette .palette-item, .palette input { width: 100%; margin-bottom: 6px; gap: 5px; padding: 6px; }
+  .palette .palette-name { font-size: .84rem; }
+  .independent .palette-desc { display: block; font-size: .76rem; }
+  .topbar, .toolbar, .result-actions { padding: 6px; gap: 6px; font-size: .8rem; }
+  .toolbar { flex-wrap: nowrap; }
+  .budget { flex: 1; }
+  .guide { padding: 6px 10px; font-size: .78rem; max-height: 27dvh; overflow: auto; flex-wrap: nowrap; gap: 6px; }
+  .guide h2 { font-size: 1rem; }
+  .guide p { font-size: .78rem; }
+  .challenge-actions { max-width: 125px; gap: 4px; }
+  .btn, .guide .primary, .toolbar .ready { font-size: .78rem; padding: 6px; }
+  .board-empty { top: 0; padding: 6px; line-height: 1.25; font-size: .85rem; }
+  .demo { margin: 6px 0; }
+  .demo span { padding: 6px; }
+  .result { overflow-y: auto; }
+  .result-head { padding: 8px; }
+  .result-body { overflow-y: visible; }
+  .result-actions { position: sticky; bottom: 0; background: var(--panel); }
+  .score { font-size: 1.8rem; }
 }

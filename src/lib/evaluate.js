@@ -3,6 +3,28 @@ import { testOrder } from './order.js'
 
 const ALWAYS_ON = new Set(['ec2', 'rds', 'elb'])
 
+// Los recorridos pueden compartir una base de datos entre varias funciones.
+// Verifica que los enlaces válidos pertenezcan a una misma red de servicios.
+function connectedFlows(flows, links) {
+  const remaining = new Set(links)
+  while (remaining.size) {
+    const first = remaining.values().next().value
+    const reached = new Set([first.from])
+    const covered = new Set()
+    for (const uid of reached) {
+      for (const link of remaining) {
+        if (link.from !== uid && link.to !== uid) continue
+        reached.add(link.from)
+        reached.add(link.to)
+        covered.add(link.flow)
+        remaining.delete(link)
+      }
+    }
+    if (covered.size === flows.length) return true
+  }
+  return false
+}
+
 // Evaluador local por reglas. Es instantáneo y sirve de respaldo
 // cuando el mentor con IA (Bedrock) no está disponible.
 export function evaluateLocal(mission, nodes, edges) {
@@ -10,15 +32,16 @@ export function evaluateLocal(mission, nodes, edges) {
   const has = (ids) => ids.some((id) => present.has(id))
 
   const byUid = Object.fromEntries(nodes.map((n) => [n.uid, n.serviceId]))
-  const linked = (a, b) =>
-    edges.some((e) => {
-      const x = byUid[e.from]
-      const y = byUid[e.to]
-      return (a.includes(x) && b.includes(y)) || (a.includes(y) && b.includes(x))
-    })
+  function matches(edge, a, b) {
+    const x = byUid[edge.from]
+    const y = byUid[edge.to]
+    return (a.includes(x) && b.includes(y)) || (a.includes(y) && b.includes(x))
+  }
 
   const requisitos = mission.requisitos.map((r) => ({ ...r, ok: has(r.anyOf) }))
-  const flujos = mission.flujos.map((f) => ({ ...f, ok: linked(f.a, f.b) }))
+  const links = mission.flujos.flatMap(f => edges.filter(e => matches(e, f.a, f.b))
+    .map(e => ({ ...e, flow: f.id })))
+  const flujos = mission.flujos.map(f => ({ ...f, ok: links.some(link => link.flow === f.id) }))
   const bonus = mission.bonus.map((b) => ({ ...b, ok: has(b.anyOf) }))
 
   const cost = nodes.reduce((sum, n) => sum + (SERVICE_BY_ID[n.serviceId]?.cost ?? 0), 0)
@@ -52,12 +75,17 @@ export function evaluateLocal(mission, nodes, edges) {
 
   const consejos = []
   const order = mission.id === 'tienda' ? testOrder(mission, nodes, edges) : null
-  const missingOrigin = mission.id === 'panaderia' && !present.has('amplify') && !linked(['s3'], ['cloudfront'])
+  const missingOrigin = mission.id === 'panaderia' && !present.has('amplify') && !edges.some(e => matches(e, ['s3'], ['cloudfront']))
   if (missingOrigin) consejos.push('Usa un alojamiento con distribución integrada o conecta el origen de las fotos a la CDN.')
   if (order && !order.delivered) consejos.push(order.message)
-  const incomplete = missingOrigin || (order && !order.delivered) || flujos.some(flow => !flow.ok)
-  if (incomplete) consejos.push('Mientras falte una conexión esencial, la nota máxima es 69. Completa el recorrido para aprobar.')
-  const score = incomplete ? Math.min(points, 69) : points
+  const split = mission.id === 'clinica' && flujos.every(f => f.ok) && !connectedFlows(flujos, links)
+  const incomplete = missingOrigin || (order && !order.delivered) || split || flujos.some(flow => !flow.ok)
+  const blockers = []
+  if (cost > mission.presupuesto) blockers.push('Superas el presupuesto mensual.')
+  if (requisitos.some(r => !r.ok)) blockers.push('Faltan requisitos del cliente.')
+  if (split) blockers.push('Las citas y los recordatorios están en redes separadas. Conecta ambas partes a los mismos datos.')
+  else if (incomplete) blockers.push('Completa las conexiones esenciales.')
+  const score = blockers.length ? Math.min(points, 69) : points
   if (present.has('ec2') && present.has('lambda')) consejos.push('Tienes EC2 y Lambda: probablemente uno sobra.')
   else if (present.has('ec2')) consejos.push('EC2 está encendido 24/7 aunque no haya visitas. Para tráfico con picos, Lambda suele ser más barato.')
   if (present.has('rds')) consejos.push('RDS es potente pero cuesta desde el primer minuto. Para datos simples, DynamoDB es serverless y casi gratis a esta escala.')
@@ -71,6 +99,7 @@ export function evaluateLocal(mission, nodes, edges) {
     score,
     estrellas,
     aprobado: score >= 70,
+    blockers,
     costo: Math.round(cost * 10) / 10,
     presupuesto: mission.presupuesto,
     requisitos,

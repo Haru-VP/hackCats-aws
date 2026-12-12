@@ -80,6 +80,7 @@ export const MISSIONS = [
       { id: 'aviso', texto: 'Enviar el recordatorio', anyOf: ['sns', 'ses'], pista: 'SNS envía SMS; SES envía correos.' },
     ],
     flujos: [
+      { id: 'web-api', texto: 'El portal envía las solicitudes de cita a la API', a: ['amplify', 's3'], b: ['apigw'] },
       { id: 'login-api', texto: 'La API solo acepta pacientes autenticados', a: ['cognito'], b: ['apigw'] },
       { id: 'api-logica', texto: 'La API llama a la lógica', a: ['apigw'], b: ['lambda', 'ec2'] },
       { id: 'logica-datos', texto: 'La lógica guarda las citas', a: ['lambda', 'ec2'], b: ['dynamodb', 'rds'] },

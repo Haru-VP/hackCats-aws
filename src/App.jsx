@@ -1,7 +1,8 @@
 import { lazy, Suspense, useCallback, useRef, useState } from 'react'
 import '@fontsource-variable/nunito'
 import '@fontsource-variable/baloo-2'
-import Board, { NODE_W, NODE_H } from './components/Board.jsx'
+import Board from './components/Board.jsx'
+import { freePosition, overlaps } from './lib/layout.js'
 import Palette from './components/Palette.jsx'
 import ResultPanel from './components/ResultPanel.jsx'
 import { MISSIONS } from './data/missions.js'
@@ -124,7 +125,7 @@ function Game({ mission, onExit, onNext, onResult }) {
   const [selected, setSelected] = useState(null)
   const [result, setResult] = useState(null)
   const [loading, setLoading] = useState(false)
-  const [briefOpen, setBriefOpen] = useState(false)
+  const brief = useRef(null)
   const tutorial = mission.id === 'panaderia'
   const store = mission.id === 'tienda'
   const guide = tutorial ? getGuide(nodes, edges, selected) : {}
@@ -138,23 +139,17 @@ function Game({ mission, onExit, onNext, onResult }) {
   const currentTrial = trial?.nodes === nodes && trial?.edges === edges ? trial : null
 
   const cost = nodes.reduce((s, n) => s + SERVICE_BY_ID[n.serviceId].cost, 0)
+  const overBudget = cost > mission.presupuesto
 
   function addNode(serviceId, pos) {
     play('add')
     const width = stage.current.clientWidth
-    const gap = width < 540 ? Math.max(26, Math.min(38, width - 2 * NODE_W - 40)) : 80
-    const columns = Math.min(3, Math.max(1, Math.floor((width + gap - 40) / (NODE_W + gap))))
-    const left = Math.max(20, Math.floor((width - columns * NODE_W - (columns - 1) * gap) / 2))
-    for (let i = 0; !pos; i++) {
-      const row = Math.floor(i / columns)
-      const col = row % 2 ? columns - 1 - i % columns : i % columns
-      const x = left + col * (NODE_W + gap)
-      const y = 42 + row * (NODE_H + 60)
-      const occupied = nodes.some(n => Math.abs(n.x - x) < NODE_W && Math.abs(n.y - y) < NODE_H)
-      if (!occupied) pos = { x, y }
-    }
+    const uid = newUid()
     setSelected(null)
-    setNodes((ns) => [...ns, { uid: newUid(), serviceId, ...pos }])
+    setNodes(ns => {
+      const position = pos && !overlaps(ns, pos) ? pos : freePosition(ns, width)
+      return [...ns, { uid, serviceId, ...position }]
+    })
   }
 
   async function check() {
@@ -162,6 +157,7 @@ function Game({ mission, onExit, onNext, onResult }) {
     setSelected(null)
     setLoading(true)
     const r = await evaluate(mission, nodes, edges)
+    if (!stage.current) return
     play(r.aprobado ? 'success' : 'retry')
     setLoading(false)
     setResult(r)
@@ -202,10 +198,23 @@ function Game({ mission, onExit, onNext, onResult }) {
           <strong>{mission.titulo}</strong>
         </div>
         <SoundButton />
-        <button className="btn ghost" onClick={() => setBriefOpen((o) => !o)}>
-          {briefOpen ? 'Ocultar encargo' : 'Ver encargo'}
+        <button className="btn ghost" onClick={() => {
+          setSelected(null)
+          brief.current.showModal()
+        }}>
+          Ver encargo
         </button>
       </header>
+      <dialog className="brief" ref={brief} aria-labelledby="brief-client">
+        <h2 id="brief-client" className="brief-client">{mission.cliente}</h2>
+        <p>{mission.historia}</p>
+        <ul>
+          {mission.requisitos.map(r => <li key={r.id}>{r.texto}</li>)}
+          {mission.flujos.map(f => <li key={f.id}>{f.texto}</li>)}
+        </ul>
+        <p>Para aprobar, cumple los requisitos y conexiones sin superar los <strong>{mission.presupuesto} USD al mes</strong>.</p>
+        <button className="btn primary" onClick={() => brief.current.close()}>Volver al tablero</button>
+      </dialog>
 
       <div className="workspace" inert={loading || Boolean(result)}>
         <Palette onAdd={addNode} mission={mission} suggested={guide.service?.id} />
@@ -214,10 +223,10 @@ function Game({ mission, onExit, onNext, onResult }) {
           {tutorial ? <section className="guide" aria-live="polite">
             <div>
               <small>Guía · {guide.count}/{guide.total} pasos</small>
-              <h2>{guide.title}</h2>
-              <p>{guide.why}</p>
+              <h2>{overBudget ? 'Reduce el costo para aprobar' : guide.title}</h2>
+              <p>{overBudget ? 'Selecciona una pieza que sobre y pulsa ✕ para quitarla.' : guide.why}</p>
             </div>
-            {guide.service && <button className="btn primary" onClick={() => addNode(guide.service.id)}>
+            {guide.service && !overBudget && <button className="btn primary" onClick={() => addNode(guide.service.id)}>
               + {guide.service.name} · ${guide.service.cost}
             </button>}
           </section> : <section className="guide challenge" aria-live="polite">
@@ -241,17 +250,6 @@ function Game({ mission, onExit, onNext, onResult }) {
               </button>}
             </div>
           </section>}
-          {briefOpen && (
-            <section className="brief">
-              <p className="brief-client">📨 Encargo de <strong>{mission.cliente}</strong></p>
-              <p>{mission.historia}</p>
-              <ul>
-                {mission.requisitos.map((r) => <li key={r.id}>{r.texto}</li>)}
-                {mission.flujos.map(f => <li key={f.id}>{f.texto}</li>)}
-              </ul>
-            </section>
-          )}
-
           <Board
             guide={guide}
             nodes={nodes} setNodes={setNodes}
@@ -261,8 +259,8 @@ function Game({ mission, onExit, onNext, onResult }) {
           />
 
           <footer className="toolbar">
-            <span className={`budget ${cost > mission.presupuesto ? 'over' : ''}`}>
-              {cost > mission.presupuesto ? '¡Exceso!' : 'Costo'} <strong>${cost.toFixed(1)}</strong> / ${mission.presupuesto} USD/mes
+            <span className={`budget ${overBudget ? 'over' : ''}`} aria-live="polite">
+              {overBudget ? 'Exceso' : 'Costo'} <strong>${cost.toFixed(1)}</strong> / ${mission.presupuesto} USD/mes
               <progress aria-label="Presupuesto utilizado" max={mission.presupuesto} value={cost} />
             </span>
             <span className="toolbar-help">
@@ -271,7 +269,7 @@ function Game({ mission, onExit, onNext, onResult }) {
             <button className="btn ghost" onClick={() => { setNodes([]); setEdges([]); setSelected(null) }} disabled={!nodes.length}>
               Limpiar
             </button>
-            <button className={`btn primary ${guide.ready ? 'ready' : ''}`} onClick={check} disabled={!nodes.length || loading}>
+            <button className={`btn primary ${guide.ready && !overBudget ? 'ready' : ''}`} onClick={check} disabled={!nodes.length || loading}>
               {loading ? 'Evaluando…' : 'Evaluar diseño'}
             </button>
           </footer>
