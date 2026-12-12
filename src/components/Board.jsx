@@ -1,8 +1,8 @@
 import { useEffect, useRef } from 'react'
 import { CATEGORIES, SERVICE_BY_ID } from '../data/services.js'
 
-export const NODE_W = 104
-export const NODE_H = 76
+export const NODE_W = 140
+export const NODE_H = 96
 
 const center = (n) => ({ x: n.x + NODE_W / 2, y: n.y + NODE_H / 2 })
 
@@ -20,9 +20,13 @@ function edgePoints(a, b) {
   return { x1: p.x + dx * clip, y1: p.y + dy * clip, x2: q.x - dx * clip, y2: q.y - dy * clip }
 }
 
-export default function Board({ nodes, setNodes, edges, setEdges, selected, setSelected, onAdd }) {
+export default function Board({ nodes, setNodes, edges, setEdges, selected, setSelected, onAdd, guide }) {
   const boardRef = useRef(null)
   const drag = useRef(null)
+  const target = useRef(null)
+  useEffect(() => {
+    target.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [guide.target, nodes.length])
 
   // Borrar el nodo seleccionado con Supr/Retroceso.
   useEffect(() => {
@@ -46,7 +50,11 @@ export default function Board({ nodes, setNodes, edges, setEdges, selected, setS
       const exists = edges.find(
         (e) => (e.from === selected && e.to === uid) || (e.from === uid && e.to === selected),
       )
-      setEdges((es) => (exists ? es.filter((e) => e !== exists) : [...es, { from: selected, to: uid }]))
+      if (!exists) {
+        const reverse = guide.pair?.[1] === selected && guide.pair[0] === uid
+        const edge = reverse ? { from: uid, to: selected } : { from: selected, to: uid }
+        setEdges(es => [...es, edge])
+      }
       setSelected(null)
     } else {
       setSelected(selected === uid ? null : uid)
@@ -97,6 +105,7 @@ export default function Board({ nodes, setNodes, edges, setEdges, selected, setS
   }
 
   const byUid = Object.fromEntries(nodes.map((n) => [n.uid, n]))
+  const preview = guide.pair?.map(uid => byUid[uid])
 
   return (
     <div
@@ -108,7 +117,7 @@ export default function Board({ nodes, setNodes, edges, setEdges, selected, setS
     >
       <div className="board-surface" style={{
         width: Math.max(0, ...nodes.map(n => n.x + NODE_W + 16)),
-        height: Math.max(0, ...nodes.map(n => n.y + NODE_H + 16)),
+        height: Math.max(0, ...nodes.map(n => n.y + NODE_H + 36)),
       }}>
         <svg className="edges" width="100%" height="100%">
           <defs>
@@ -116,6 +125,7 @@ export default function Board({ nodes, setNodes, edges, setEdges, selected, setS
               <path d="M0,0 L10,5 L0,10 z" fill="var(--cyan)" />
             </marker>
           </defs>
+          {preview && <line className="preview-link" {...edgePoints(...preview)} />}
           {edges.map((e) => {
             const a = byUid[e.from]
             const b = byUid[e.to]
@@ -136,18 +146,25 @@ export default function Board({ nodes, setNodes, edges, setEdges, selected, setS
           const s = SERVICE_BY_ID[n.serviceId]
           const color = `var(--cat-${s.category}, ${CATEGORIES[s.category].color})`
           const isSel = selected === n.uid
+          const suggested = guide.target === n.uid
           return (
             <div
               key={n.uid}
-              className={`node${isSel ? ' selected' : ''}${selected && !isSel ? ' connectable' : ''}`}
+              ref={(guide.target ? suggested : n === nodes.at(-1)) ? target : null}
+              className={`node${isSel ? ' selected' : ''}${selected && !isSel ? ' connectable' : ''}${suggested ? ' suggested' : ''}`}
               style={{ left: n.x, top: n.y, width: NODE_W, height: NODE_H, '--c': color }}
               onPointerDown={(e) => onPointerDown(e, n)}
               onPointerMove={onPointerMove}
               onPointerUp={onPointerUp}
+              onPointerCancel={() => { drag.current = null }}
               title={s.desc}
             >
-              <span className="node-badge">{s.abbr}</span>
-              <span className="node-name">{s.name}</span>
+              <button className="node-content" aria-pressed={isSel}
+                onClick={event => { if (event.detail === 0) clickNode(n.uid) }}>
+                {suggested && <span className="node-tip">{isSel ? 'Soltar' : selected ? '2 · Conectar' : '1 · Pulsa aquí'}</span>}
+                <span className="node-badge">{s.abbr}</span>
+                <span className="node-name">{s.name}</span>
+              </button>
               {isSel && (
                 <button className="node-del" title="Quitar servicio"
                   onPointerDown={(e) => e.stopPropagation()}
@@ -159,8 +176,9 @@ export default function Board({ nodes, setNodes, edges, setEdges, selected, setS
 
         {nodes.length === 0 && (
           <div className="board-empty">
-            <p><strong>Arrastra servicios aquí</strong> (o haz clic en ellos) para armar tu arquitectura.</p>
-            <p>Para conectar dos servicios: clic en uno y luego clic en otro.</p>
+            <strong>¿Cómo se conectan?</strong>
+            <div className="demo"><span>1 · Origen</span> → <span>2 · Destino</span></div>
+            <p>Añade dos servicios. Pulsa uno y después el otro.<br />Para borrar el enlace, pulsa la flecha.</p>
           </div>
         )}
       </div>

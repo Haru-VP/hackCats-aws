@@ -2,18 +2,16 @@ import { useEffect, useRef, useState } from 'react'
 import { createVillage } from './villageScene.js'
 import './village.css'
 
-const objectives = {
-  walk: 'Ve al sobre del suelo',
-  bakery: 'Acércate a Doña Rosa',
-  work: 'Preparando tu computadora…',
-}
-
-export default function Village({ onExit, onWork, victory, onNext }) {
+export default function Village({ mission, onExit, onWork, victory, onNext }) {
+  const store = mission.id === 'tienda'
+  const person = store ? 'Andrés' : 'Doña Rosa'
+  const shop = store ? 'Paso Firme' : 'Panadería La Espiga'
   const canvas = useRef(null)
   const scene = useRef(null)
   const [step, setStep] = useState(() => {
     if (victory) return 'celebrate'
-    return localStorage.getItem('espiga-tutorial') ? 'bakery' : 'walk'
+    if (store) return 'client'
+    return localStorage.getItem('espiga-tutorial') ? 'client' : 'walk'
   })
   const [celebrated, setCelebrated] = useState(false)
   const [near, setNear] = useState(false)
@@ -22,14 +20,14 @@ export default function Village({ onExit, onWork, victory, onNext }) {
 
   useEffect(() => {
     try {
-      scene.current = createVillage(canvas.current, setNear, onWork, () => setCelebrated(true))
+      scene.current = createVillage(canvas.current, setNear, onWork, () => setCelebrated(true), store)
     } catch (error) {
       console.error(error)
       const fallback = requestAnimationFrame(() => setFailed(true))
       return () => cancelAnimationFrame(fallback)
     }
     return () => scene.current?.dispose()
-  }, [onWork])
+  }, [onWork, store])
 
   useEffect(() => {
     scene.current?.setStep(step)
@@ -40,7 +38,7 @@ export default function Village({ onExit, onWork, victory, onNext }) {
     function interact(event) {
       if (event.code !== 'KeyE' || event.repeat) return
       if (step === 'walk') setStep('lesson')
-      if (step === 'bakery') setStep('talk')
+      if (step === 'client') setStep('talk')
     }
     window.addEventListener('keydown', interact)
     return () => window.removeEventListener('keydown', interact)
@@ -48,17 +46,17 @@ export default function Village({ onExit, onWork, victory, onNext }) {
 
   function finishLesson() {
     localStorage.setItem('espiga-tutorial', 'done')
-    setStep('bakery')
+    setStep('client')
   }
 
-  const walking = step === 'walk' || step === 'bakery'
+  const walking = step === 'walk' || step === 'client'
   const tutorial = step === 'walk' || step === 'lesson'
   return (
     <main className={`village ${step}`}>
-      <canvas ref={canvas} aria-label={victory ? 'Doña Rosa celebra tu solución' : 'Plaza de La Espiga. Camina con WASD, las flechas o tocando el suelo.'} />
+      <canvas ref={canvas} aria-label={victory ? 'Doña Rosa celebra tu solución' : `${shop}. Camina con WASD, las flechas o tocando el suelo.`} />
       <header>
         <button className="btn" onClick={onExit}>← Misiones</button>
-        {walking && <button className="btn" onClick={() => {
+        {walking && !store && <button className="btn" onClick={() => {
           setAnswer('')
           if (tutorial) finishLesson()
           else setStep('walk')
@@ -77,15 +75,16 @@ export default function Village({ onExit, onWork, victory, onNext }) {
       ) : failed ? (
         <section className="dialogue">
           <p>Tu navegador no pudo abrir la plaza 3D.</p>
-          <button className="btn primary" onClick={onWork}>Ir al tablero de La Espiga</button>
+          <p>{mission.historia}</p>
+          <button className="btn primary" onClick={onWork}>Aceptar misión · {shop}</button>
         </section>
       ) : walking ? (
         <section className="quest" aria-live="polite">
-          <small>{tutorial ? 'Tutorial · Tu primer encargo' : 'Misión 1 · Panadería La Espiga'}</small>
+          <small>{tutorial ? 'Tutorial · Tu primer encargo' : `Misión ${mission.nivel} · ${shop}`}</small>
           {near ? <button className="btn primary" onClick={() => setStep(tutorial ? 'lesson' : 'talk')}>
-            {tutorial ? 'Abrir sobre' : 'Hablar con Doña Rosa'} <kbd>E</kbd>
+            {tutorial ? 'Abrir sobre' : `Hablar con ${person}`} <kbd>E</kbd>
           </button> : <>
-            <h2>{objectives[step]}</h2>
+            <h2>{tutorial ? 'Ve al sobre del suelo' : `Acércate a ${person}`}</h2>
             <p>Toca el suelo o usa WASD y las flechas para caminar.</p>
           </>}
         </section>
@@ -106,15 +105,20 @@ export default function Village({ onExit, onWork, victory, onNext }) {
         </section>
       ) : step === 'talk' ? (
         <section className="dialogue">
-          <small>Doña Rosa · Panadería La Espiga</small>
-          <h2>¡En diciembre se me cae la página!</h2>
-          <p>Todos entran a ver los roscones a la vez. ¿Me ayudas a publicar el menú y las fotos sin que se caiga la web? Tengo <b>5 USD al mes</b> y no sé administrar servidores.</p>
+          <small>{person} · {shop}</small>
+          {store ? <>
+            <h2>¡Se me pierden los pedidos!</h2>
+            <p>Anoto los pedidos de WhatsApp en un cuaderno. En quincena llegan tantos que se me pasan algunos. ¿Me ayudas a crear una web que reciba cada pedido, lo guarde y envíe un correo de confirmación? Tengo <b>{mission.presupuesto} USD al mes</b>.</p>
+          </> : <>
+            <h2>¡En diciembre se me cae la página!</h2>
+            <p>Todos entran a ver los roscones a la vez. ¿Me ayudas a publicar el menú y las fotos sin que se caiga la web? Tengo <b>{mission.presupuesto} USD al mes</b> y no sé administrar servidores.</p>
+          </>}
           <div className="choices">
-            <button className="btn ghost" onClick={() => setStep('bakery')}>Ahora no</button>
+            <button className="btn ghost" onClick={() => setStep('client')}>Ahora no</button>
             <button className="btn primary" onClick={() => setStep('work')}>Aceptar misión →</button>
           </div>
         </section>
-      ) : <p className="quest">{objectives.work}</p>}
+      ) : <p className="quest">Preparando tu computadora…</p>}
     </main>
   )
 }

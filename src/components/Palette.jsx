@@ -1,16 +1,23 @@
+import { useState } from 'react'
 import { CATEGORIES, SERVICES } from '../data/services.js'
 
-export default function Palette({ onAdd }) {
+export default function Palette({ onAdd, mission, suggested }) {
+  const [all, setAll] = useState(false)
+  const relevant = new Set([...mission.requisitos, ...mission.bonus].flatMap(r => r.anyOf))
+  const visible = SERVICES.filter(s => all || relevant.has(s.id))
   return (
     <aside className="palette">
-      <h2>Servicios</h2>
-      {Object.entries(CATEGORIES).map(([catId, cat]) => (
+      <h2>Servicios AWS</h2>
+      <button className="btn catalog" onClick={() => setAll(!all)}>
+        {all ? 'Ver sugeridos' : 'Ver todos (' + SERVICES.length + ')'}
+      </button>
+      {Object.entries(CATEGORIES).filter(([id]) => visible.some(s => s.category === id)).map(([catId, cat]) => (
         <section key={catId}>
           <h3 style={{ color: `var(--cat-${catId}, ${cat.color})` }}>{cat.label}</h3>
-          {SERVICES.filter((s) => s.category === catId).map((s) => (
+          {visible.filter((s) => s.category === catId).map((s) => (
             <button
               key={s.id}
-              className="palette-item"
+              className={`palette-item ${suggested === s.id ? 'suggested' : ''}`}
               style={{ '--c': `var(--cat-${catId}, ${cat.color})` }}
               draggable
               onDragStart={(e) => e.dataTransfer.setData('text/plain', s.id)}

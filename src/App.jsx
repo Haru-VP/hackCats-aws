@@ -6,6 +6,7 @@ import Palette from './components/Palette.jsx'
 import ResultPanel from './components/ResultPanel.jsx'
 import { MISSIONS } from './data/missions.js'
 import { SERVICE_BY_ID } from './data/services.js'
+import { getGuide } from './lib/guide.js'
 import { evaluate } from './lib/mentor.js'
 
 const PROGRESS_KEY = 'arquitecto-progreso'
@@ -54,29 +55,13 @@ function Menu({ progress, onPlay }) {
             <Stars n={progress[m.id]?.estrellas ?? 0} />
             <span className="mission-meta">
               <span>Presupuesto <b>${m.presupuesto} USD/mes</b></span>
-              <span className="play">{m.id === 'panaderia' ? 'Explorar' : progress[m.id] ? 'Reintentar' : 'Jugar'} →</span>
+              <span className="play">{m.nivel <= 2 ? 'Explorar' : progress[m.id] ? 'Reintentar' : 'Jugar'} →</span>
             </span>
           </button>
         ))}
       </div>
     </main>
   )
-}
-
-function boardHint(mission, nodes, edges) {
-  if (mission.id !== 'panaderia') return mission.historia
-  const services = new Map(nodes.map(n => [n.uid, n.serviceId]))
-  const has = id => nodes.some(n => n.serviceId === id)
-  if (has('amplify')) return 'Amplify Hosting incluye alojamiento y distribución de contenido. Evalúa tu diseño y revisa cuánto cuesta.'
-  if (!has('s3')) return 'Empieza por las fotos. Busca S3 en Datos y pulsa el servicio para añadirlo al tablero.'
-  if (!has('cloudfront')) return 'S3 puede alojar la web y sus fotos. Añade CloudFront para entregar copias cercanas a los visitantes.'
-  const connected = edges.some(({ from, to }) => {
-    const pair = [services.get(from), services.get(to)]
-    return pair.includes('s3') && pair.includes('cloudfront')
-  })
-  return connected
-    ? 'CloudFront puede entregar copias de las fotos guardadas en S3. Revisa el presupuesto y pulsa Evaluar diseño.'
-    : 'Pulsa S3 y luego CloudFront para indicar de dónde saldrán las fotos.'
 }
 
 function Game({ mission, onExit, onNext, hasNext, onResult }) {
@@ -86,23 +71,30 @@ function Game({ mission, onExit, onNext, hasNext, onResult }) {
   const [selected, setSelected] = useState(null)
   const [result, setResult] = useState(null)
   const [loading, setLoading] = useState(false)
-  const [briefOpen, setBriefOpen] = useState(true)
+  const [briefOpen, setBriefOpen] = useState(false)
+  const guide = getGuide(mission, nodes, edges, selected)
 
   const cost = nodes.reduce((s, n) => s + SERVICE_BY_ID[n.serviceId].cost, 0)
 
   function addNode(serviceId, pos) {
-    // Sin posición (clic en la paleta): se coloca en cascada para no encimar.
-    const columns = Math.max(1, Math.floor((stage.current.clientWidth - 16) / (NODE_W + 36)))
+    const width = stage.current.clientWidth
+    const gap = width < 540 ? Math.max(26, Math.min(38, width - 2 * NODE_W - 40)) : 80
+    const columns = Math.min(3, Math.max(1, Math.floor((width + gap - 40) / (NODE_W + gap))))
+    const left = Math.max(20, Math.floor((width - columns * NODE_W - (columns - 1) * gap) / 2))
     for (let i = 0; !pos; i++) {
-      const x = 24 + (i % columns) * (NODE_W + 36)
-      const y = 24 + Math.floor(i / columns) * (NODE_H + 40)
+      const row = Math.floor(i / columns)
+      const col = row % 2 ? columns - 1 - i % columns : i % columns
+      const x = left + col * (NODE_W + gap)
+      const y = 42 + row * (NODE_H + 60)
       const occupied = nodes.some(n => Math.abs(n.x - x) < NODE_W && Math.abs(n.y - y) < NODE_H)
       if (!occupied) pos = { x, y }
     }
+    setSelected(null)
     setNodes((ns) => [...ns, { uid: newUid(), serviceId, ...pos }])
   }
 
   async function check() {
+    setSelected(null)
     setLoading(true)
     const r = await evaluate(mission, nodes, edges)
     setLoading(false)
@@ -123,21 +115,33 @@ function Game({ mission, onExit, onNext, hasNext, onResult }) {
         </button>
       </header>
 
-      <div className="workspace">
-        <Palette onAdd={addNode} />
+      <div className="workspace" inert={loading || Boolean(result)}>
+        <Palette onAdd={addNode} mission={mission} suggested={guide.service?.id} />
 
         <div className="stage" ref={stage}>
+          <section className="guide" aria-live="polite">
+            <div>
+              <small>Guía · {guide.count}/{guide.total} pasos</small>
+              <h2>{guide.title}</h2>
+              <p>{guide.why}</p>
+            </div>
+            {guide.service && <button className="btn primary" onClick={() => addNode(guide.service.id)}>
+              + {guide.service.name} · ${guide.service.cost}
+            </button>}
+          </section>
           {briefOpen && (
             <section className="brief">
               <p className="brief-client">📨 Encargo de <strong>{mission.cliente}</strong></p>
-              <p aria-live="polite">{boardHint(mission, nodes, edges)}</p>
+              <p>{mission.historia}</p>
               <ul>
                 {mission.requisitos.map((r) => <li key={r.id}>{r.texto}</li>)}
+                {mission.flujos.map(f => <li key={f.id}>{f.texto}</li>)}
               </ul>
             </section>
           )}
 
           <Board
+            guide={guide}
             nodes={nodes} setNodes={setNodes}
             edges={edges} setEdges={setEdges}
             selected={selected} setSelected={setSelected}
@@ -150,12 +154,12 @@ function Game({ mission, onExit, onNext, hasNext, onResult }) {
               <progress aria-label="Presupuesto utilizado" max={mission.presupuesto} value={cost} />
             </span>
             <span className="toolbar-help">
-              {selected ? 'Ahora haz clic en otro servicio para conectarlos (o en Supr para quitarlo).' : `${nodes.length} servicios · ${edges.length} conexiones`}
+              {selected ? 'Pulsa otra pieza para conectar o la misma para soltar.' : `${nodes.length} servicios · ${edges.length} ${edges.length === 1 ? 'conexión' : 'conexiones'}`}
             </span>
             <button className="btn ghost" onClick={() => { setNodes([]); setEdges([]); setSelected(null) }} disabled={!nodes.length}>
               Limpiar
             </button>
-            <button className="btn primary" onClick={check} disabled={!nodes.length || loading}>
+            <button className={`btn primary ${guide.ready ? 'ready' : ''}`} onClick={check} disabled={!nodes.length || loading}>
               {loading ? 'Evaluando…' : 'Evaluar diseño'}
             </button>
           </footer>
@@ -165,6 +169,7 @@ function Game({ mission, onExit, onNext, hasNext, onResult }) {
       {result && (
         <ResultPanel
           result={result}
+          pendingStep={guide.ready ? null : guide.title}
           nextLabel={mission.id === 'panaderia' ? 'Mostrarle a Doña Rosa' : 'Siguiente misión'}
           hasNext={hasNext}
           onClose={() => setResult(null)}
@@ -181,8 +186,8 @@ export default function App() {
   const [village, setVillage] = useState(null)
   const startWork = useCallback(() => {
     setVillage(null)
-    setMission(MISSIONS[0])
-  }, [])
+    setMission(village.mission)
+  }, [village])
   const [progress, setProgress] = useState(loadProgress)
 
   function saveResult(id, r) {
@@ -197,18 +202,17 @@ export default function App() {
   if (village) return (
     <Suspense fallback={<p>Cargando la plaza…</p>}>
       <Village
+        key={village.mission.id}
+        mission={village.mission}
         victory={village.victory}
         onExit={() => setVillage(null)}
         onWork={startWork}
-        onNext={() => {
-          setVillage(null)
-          setMission(MISSIONS[1])
-        }}
+        onNext={() => setVillage({ mission: MISSIONS[1] })}
       />
     </Suspense>
   )
   if (!mission) return <Menu progress={progress} onPlay={m => {
-    if (m.id === 'panaderia') setVillage({})
+    if (m.nivel <= 2) setVillage({ mission: m })
     else setMission(m)
   }} />
 
@@ -222,7 +226,7 @@ export default function App() {
       onNext={result => {
         if (mission.id === 'panaderia') {
           setMission(null)
-          setVillage({ victory: result })
+          setVillage({ mission, victory: result })
         } else setMission(MISSIONS[idx + 1])
       }}
       onResult={saveResult}

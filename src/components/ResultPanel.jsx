@@ -10,7 +10,7 @@ function Check({ item }) {
   )
 }
 
-export default function ResultPanel({ result, hasNext, nextLabel, onClose, onMenu, onNext }) {
+export default function ResultPanel({ result, pendingStep, hasNext, nextLabel, onClose, onMenu, onNext }) {
   const r = result
   return (
     <div className="overlay" onClick={onClose}>
@@ -18,7 +18,8 @@ export default function ResultPanel({ result, hasNext, nextLabel, onClose, onMen
         <header className={`result-head ${r.aprobado ? 'pass' : 'retry'}`}>
           <div className="stars">{[1, 2, 3].map((i) => <span key={i} className={i <= r.estrellas ? 'on' : ''}>★</span>)}</div>
           <div className="score">{r.score}<small>/100</small></div>
-          <p>{r.aprobado ? '¡El cliente está feliz! Misión cumplida.' : 'Al cliente todavía le preocupan algunas cosas.'}</p>
+          <p>{r.aprobado ? '¡Puntuación aprobada!' : 'Al cliente todavía le preocupan algunas cosas.'}</p>
+          {pendingStep && <p className="pending-step">Paso pendiente de la guía · {pendingStep}</p>}
           <p className={`cost ${r.costo > r.presupuesto ? 'over' : ''}`}>
             Costo estimado: <strong>${r.costo} USD/mes</strong> · Presupuesto: ${r.presupuesto} USD/mes
           </p>

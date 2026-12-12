@@ -8,7 +8,7 @@ const red = 0xe84f38
 const mint = 0x24b9aa
 const gold = 0xffae2f
 
-export function createVillage(canvas, onNear, onWork, onCelebrated) {
+export function createVillage(canvas, onNear, onWork, onCelebrated, store) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true })
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6))
   renderer.shadowMap.enabled = true
@@ -16,7 +16,7 @@ export function createVillage(canvas, onNear, onWork, onCelebrated) {
   const scene = new T.Scene()
   scene.background = new T.Color(0x94def3)
   const camera = new T.OrthographicCamera(-8, 8, 5, -5, 0.1, 80)
-  const sunlight = new T.DirectionalLight(0xffead0, 2.1)
+  const sunlight = new T.DirectionalLight(store ? 0xffdeff : 0xffead0, 2.1)
   sunlight.position.set(-6, 12, 6)
   sunlight.castShadow = true
   sunlight.shadow.mapSize.set(2048, 2048)
@@ -45,23 +45,45 @@ export function createVillage(canvas, onNear, onWork, onCelebrated) {
   const box = (parent, ...args) => shape(parent, cube, ...args)
   const ball = (parent, ...args) => shape(parent, sphere, ...args)
   const town = group(scene, 0, 0, 0)
-  box(town, 0xeac6a0, 0, -.21, 0, 64, .36, 44)
+  const paving = store ? [0xadaacb, 0xc4badc, 0xb7b4da] : [0xeecba5, 0xf6d7b4, 0xf3d1aa]
+  box(town, paving[0], 0, -.21, 0, 64, .36, 44)
   for (let row = 0; row < 16; row++) {
     for (let col = -10; col <= 10; col++) {
-      const tile = [0xeecba5, 0xf6d7b4, 0xf3d1aa][Math.abs(col * 13 + row * 7) % 3]
+      const tile = paving[Math.abs(col * 13 + row * 7) % 3]
       box(town, tile, col * 1.6 + row % 2 * .8, -.05, row * .78, 1.58, .1, .76)
     }
   }
 
-  function shop(x, wall, trim) {
+  function sneaker(parent, x, y, z, scale, color) {
+    const shoe = group(parent, x, y, z)
+    shoe.scale.setScalar(scale)
+    box(shoe, 0xfffaff, 0, .11, 0, 2.32, .23, .78)
+    ball(shoe, color, -.36, .3, 0, 1.6, .45, .78)
+    box(shoe, color, .46, .49, 0, 1.25, .63, .76)
+    box(shoe, ink, .68, .83, 0, .76, .1, .62)
+    box(shoe, color, .05, .62, 0, .72, .44, .71).rotation.z = .58
+    for (let i = 0; i < 3; i++) {
+      box(shoe, 0xfffaff, -.49 + i * .2, .55 + i * .13, 0, .08, .09, .76)
+      box(shoe, 0xfffaff, .16 + i * .22, .45, .39, .11, .34, .05).rotation.z = -.45
+    }
+  }
+
+  function shop(x, wall, trim, sports = false) {
     const house = group(town, x, 0, x ? -1.1 : 0)
     box(house, wall, 0, 2, -2.3, 7.9, 4, 4)
     box(house, trim, 0, 4.1, -2.3, 8.2, .34, 4.6)
     box(house, cream, 0, 3.85, -.24, 8, .14, .24)
     for (const side of [-1, 1]) {
       const window = group(house, side * 2.36, 0, -.15)
-      box(window, wood, 0, 1.46, 0, 2.58, 2.14, .22)
-      box(window, 0x365365, 0, 1.46, .12, 2.35, 1.95, .08)
+      box(window, sports ? ink : wood, 0, 1.46, 0, 2.58, 2.14, .22)
+      box(window, sports ? 0x382364 : 0x365365, 0, 1.46, .12, 2.35, 1.95, .08)
+      if (sports) {
+        for (const height of [.65, 1.49]) {
+          box(window, 0xf1baff, 0, height, .24, 2.5, .08, .45)
+          sneaker(window, 0, height + .05, .37, .75, height < 1 ? mint : 0xff507e)
+        }
+        continue
+      }
       for (const height of [.65, 1.28]) {
         box(window, cream, 0, height, .24, 2.6, .11, .45)
         for (let j = -2; j <= 2; j++) {
@@ -76,29 +98,53 @@ export function createVillage(canvas, onNear, onWork, onCelebrated) {
     box(house, 0x276662, 0, 1.24, .04, 1.56, 2.48, .15)
     box(house, 0x94d0ce, 0, 1.64, .14, 1.23, 1.28, .05)
     ball(house, gold, .56, .91, .2, .17, .17, .17)
+    if (sports) {
+      box(house, ink, 0, 2.9, .27, 8.12, .26, 1.24)
+      box(house, 0xffa0ff, 0, 2.91, .91, 8, .09, .05)
+      for (const side of [-1, 1]) {
+        box(house, trim, side * 3.88, 1.43, 0, .28, 2.86, .8)
+        box(house, 0x82ffff, side * 3.88, 1.43, .42, .08, 2.86, .05)
+      }
+      return
+    }
     for (let j = -8; j <= 8; j++) {
       const color = j % 2 ? cream : trim
       box(house, color, j * .46, 3, .24, .47, .15, 1.3).rotation.x = .36
       ball(house, color, j * .46, 2.75, .84, .49, .46, .21)
     }
   }
-  shop(0, 0xffbc63, red)
-  shop(-8, 0xab96da, 0x8057ba)
+  if (store) {
+    shop(0, 0x9969e5, 0x5b36a7, true)
+    shop(-8, 0xffbc63, red)
+    sneaker(town, 0, 4.28, -.44, 1.53, 0x9759fa)
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 3; i++) {
+        const parcel = group(town, side * 3.08, .19 + i * .4, .85)
+        parcel.rotation.y = (i - 1) * .25
+        box(parcel, i % 2 ? ink : 0x8252cd, 0, 0, 0, .9, .37, .66)
+        box(parcel, 0xe7dfff, 0, .16, 0, .94, .09, .69)
+        box(parcel, cream, .16, 0, .34, .34, .13, .01)
+      }
+    }
+  } else {
+    shop(0, 0xffbc63, red)
+    shop(-8, 0xab96da, 0x8057ba, true)
+  }
   shop(8, 0x98ded1, mint)
-  box(town, wood, 0, 3.65, .1, 4.1, .88, .32)
+  box(town, store ? ink : wood, 0, 3.65, .1, 4.1, .88, .32)
   const sign = document.createElement('canvas')
   sign.width = 1024
   sign.height = 192
   const ctx = sign.getContext('2d')
   ctx.fillStyle = '#fff1d8'
-  ctx.font = 'bold 152px Georgia'
+  ctx.font = store ? 'italic 900 135px Arial' : 'bold 152px Georgia'
   ctx.textAlign = 'center'
-  ctx.fillText('La Espiga', 512, 145)
+  ctx.fillText(store ? 'PASO FIRME' : 'La Espiga', 512, 145, 980)
   const map = new T.CanvasTexture(sign)
   map.colorSpace = T.SRGBColorSpace
   const lettering = new T.Mesh(new T.PlaneGeometry(3.94, .76), new T.MeshBasicMaterial({ map, transparent: true }))
   place(town, lettering, 0, 3.65, .27)
-  for (let i = -3; i <= 3; i++) {
+  if (!store) for (let i = -3; i <= 3; i++) {
     const size = 1.3 - Math.abs(i) * .24
     ball(town, i % 2 ? 0xe27b1d : gold, i * .38, 4.82 - i * i * .055, -.35, .7, size, size).rotation.z = -i * .35
   }
@@ -112,7 +158,7 @@ export function createVillage(canvas, onNear, onWork, onCelebrated) {
       box(tree, 0xb96848, 0, .27, 0, 1.62, .54, 1.5)
       box(tree, 0x739d48, 0, .55, 0, 1.54, .14, 1.44)
     }
-    for (const z of [.68, 5.8]) {
+    for (const z of store ? [5.8] : [.68, 5.8]) {
       const planter = group(town, side * (z < 1 ? 3.44 : 4.6), 0, z)
       box(planter, wood, 0, .25, 0, 1.24, .5, .72)
       for (let i = -2; i <= 2; i++) {
@@ -150,12 +196,12 @@ export function createVillage(canvas, onNear, onWork, onCelebrated) {
     scene.add(batch)
   }
 
-  function character(x, z, baker) {
+  function character(x, z, npc) {
     const root = group(scene, x, 0, z)
     const body = group(root, 0, .6, 0)
-    const skin = baker ? 0xc87c50 : 0xffb479
-    const hair = baker ? 0x693933 : 0x332633
-    const shirt = baker ? red : mint
+    const skin = npc ? 0xc87c50 : 0xffb479
+    const hair = npc ? 0x693933 : 0x332633
+    const shirt = npc ? (store ? 0x7645cd : red) : mint
     const arms = []
     const legs = []
     ball(body, shirt, 0, .23, 0, .76, .82, .6)
@@ -176,7 +222,16 @@ export function createVillage(canvas, onNear, onWork, onCelebrated) {
       ball(body, hair, side * .28, 1.24, .3, .47, .28, .33).rotation.z = -side * .5
     }
     const mouth = ball(body, wood, 0, .79, .498, .115, .04, .03)
-    if (baker) {
+    if (npc && store) {
+      ball(body, ink, 0, 1.34, 0, 1.09, .57, 1.03)
+      box(body, 0x884adc, 0, 1.33, -.44, .96, .1, .62)
+      box(body, cream, 0, .28, .295, .41, .08, .05).rotation.z = .35
+      for (const side of [-1, 1]) {
+        box(body, ink, side * .19, .97, .51, .32, .2, .05)
+        box(body, 0x87dcec, side * .15, 1, .54, .11, .04, .02).rotation.z = .4
+      }
+      box(body, ink, 0, .98, .5, .12, .04, .06)
+    } else if (npc) {
       box(body, cream, 0, .2, .275, .5, .58, .1)
       box(body, cream, 0, 1.43, 0, .91, .26, .78)
       for (const i of [-1, 0, 1]) ball(body, 0xfff8ec, i * .32, 1.63, 0, .57, .51, .78)
@@ -189,7 +244,7 @@ export function createVillage(canvas, onNear, onWork, onCelebrated) {
     return { root, body, arms, legs, mouth }
   }
   const player = character(0, 5, false)
-  const rosa = character(1.55, 1.12, true)
+  const client = character(1.55, 1.12, true)
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   let celebrationTime = 0
   let celebrationDone = false
@@ -198,10 +253,10 @@ export function createVillage(canvas, onNear, onWork, onCelebrated) {
   function startCelebration() {
     player.root.position.set(.12, 0, 1.52)
     player.root.rotation.y = 1.05
-    rosa.root.rotation.y = -.42
-    rosa.mouth.visible = false
+    client.root.rotation.y = -.42
+    client.mouth.visible = false
     const smile = new T.TorusGeometry(.105, .021, 8, 20, Math.PI)
-    shape(rosa.body, smile, 0x58292b, 0, .86, .504, 1, .8, 1).rotation.z = Math.PI
+    shape(client.body, smile, 0x58292b, 0, .86, .504, 1, .8, 1).rotation.z = Math.PI
     if (reducedMotion) return
     const colors = [red, gold, mint, cream, 0xb376ff]
     const geometry = new T.BoxGeometry(1, 1, 1)
@@ -217,12 +272,12 @@ export function createVillage(canvas, onNear, onWork, onCelebrated) {
     const jump = Math.max(0, t - .18)
     const phase = (jump % .62) / .62
     const lift = reducedMotion || jump > 1.24 ? 0 : 4 * phase * (1 - phase)
-    rosa.root.position.y = lift * (jump < .62 ? .5 : .32)
-    rosa.body.rotation.z = reducedMotion ? 0 : Math.sin(t * 5) * .055
+    client.root.position.y = lift * (jump < .62 ? .5 : .32)
+    client.body.rotation.z = reducedMotion ? 0 : Math.sin(t * 5) * .055
     const cheer = reducedMotion ? 1 : T.MathUtils.smoothstep(t, .06, .36)
     for (let i = 0; i < 2; i++) {
-      rosa.arms[i].rotation.z = (i ? 1 : -1) * cheer * (2.22 + .3 * lift)
-      rosa.legs[i].rotation.x = .62 * lift
+      client.arms[i].rotation.z = (i ? 1 : -1) * cheer * (2.22 + .3 * lift)
+      client.legs[i].rotation.x = .62 * lift
     }
     player.arms[1].rotation.z = cheer * (reducedMotion ? 1.9 : 1.9 + .23 * Math.sin(t * 9))
     confetti.forEach((piece, i) => {
@@ -274,16 +329,16 @@ export function createVillage(canvas, onNear, onWork, onCelebrated) {
   function keyUp(event) { keys.delete(event.code) }
   function clearKeys() { keys.clear() }
   function point(event) {
-    if (!['walk', 'bakery'].includes(step)) return
+    if (!['walk', 'client'].includes(step)) return
     const rect = canvas.getBoundingClientRect()
     ray.setFromCamera({
       x: 2 * (event.clientX - rect.left) / rect.width - 1,
       y: 1 - 2 * (event.clientY - rect.top) / rect.height,
     }, camera)
-    const target = step === 'walk' ? letter : rosa.root
+    const target = step === 'walk' ? letter : client.root
     if (ray.intersectObject(target).length || (mark.visible && ray.intersectObject(mark).length)) {
       goal = target.position.clone()
-      if (step === 'bakery') {
+      if (step === 'client') {
         goal.x -= 1.08
         goal.z += .68
       } else goal.z += .95
@@ -340,7 +395,7 @@ export function createVillage(canvas, onNear, onWork, onCelebrated) {
       moving = delta.length() > .05
       pos.add(delta.clampLength(0, dt * 4))
       player.root.rotation.y = 2.05
-      rosa.root.rotation.y = -.89
+      client.root.rotation.y = -.89
     } else if (working) {
       const destination = new T.Vector3(deskX, 0, 1.17)
       const delta = destination.sub(pos)
@@ -360,10 +415,10 @@ export function createVillage(canvas, onNear, onWork, onCelebrated) {
           return
         }
       }
-    } else if (step === 'walk' || step === 'bakery') {
-      rosa.root.rotation.y = 0
+    } else if (step === 'walk' || step === 'client') {
+      client.root.rotation.y = 0
       moving = move(dt)
-      const target = tutorial ? letter.position : rosa.root.position
+      const target = tutorial ? letter.position : client.root.position
       const close = Math.hypot(pos.x - target.x, pos.z - target.z) < 1.55
       if (near !== close) {
         if (close) goal = null
@@ -372,13 +427,13 @@ export function createVillage(canvas, onNear, onWork, onCelebrated) {
       }
     }
     letter.visible = tutorial
-    mark.visible = step === 'bakery'
+    mark.visible = step === 'client'
     ring.visible = tutorial || mark.visible
     ring.position.set(tutorial ? -1.6 : 1.55, .02, tutorial ? 3.8 : 1.12)
     mark.position.y = 2.97 + .12 * Math.sin(time * 3)
     letter.position.y = .62 + .1 * Math.sin(time * 3)
-    rosa.body.position.y = .6 + .02 * Math.sin(time * 3)
-    rosa.arms[1].rotation.x = mark.visible ? -1.9 + .3 * Math.sin(time * 5) : 0
+    client.body.position.y = .6 + .02 * Math.sin(time * 3)
+    client.arms[1].rotation.x = mark.visible ? -1.9 + .3 * Math.sin(time * 5) : 0
     const swing = moving ? .55 * Math.sin(time * 13) : 0
     player.body.position.y = .6 + Math.abs(swing) * .13 - sit * .08
     for (let i = 0; i < 2; i++) {
@@ -391,7 +446,7 @@ export function createVillage(canvas, onNear, onWork, onCelebrated) {
     const closeUp = step === 'talk' || celebrating
     portrait = T.MathUtils.damp(portrait, closeUp ? 1 : 0, 9, dt)
     const portraitHeight = Math.max(7.7, 4.6 / aspect)
-    const distance = T.MathUtils.lerp(Math.max(10.35, 6.5 / aspect), portraitHeight, portrait)
+    const distance = T.MathUtils.lerp(Math.max(store ? 11.6 : 10.35, 6.5 / aspect), portraitHeight, portrait)
     const height = T.MathUtils.lerp(distance, 4.55, zoom)
     const focus = new T.Vector3(pos.x * (aspect < 1 ? .64 : .25), 1.52, 2.3 + (pos.z - 3) * .45)
     const shift = celebrating && !reducedMotion
@@ -417,7 +472,7 @@ export function createVillage(canvas, onNear, onWork, onCelebrated) {
         portrait = 1
         startCelebration()
       }
-      if (value === 'walk' || value === 'bakery') {
+      if (value === 'walk' || value === 'client') {
         near = false
         onNear(false)
       }
