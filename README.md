@@ -265,3 +265,4 @@ La Lambda reutiliza el mismo evaluador del juego (`src/lib/evaluate.js` y `src/d
 - La ilustración de inicio (`public/barrio.webp`) y las tres escenas de `public/misiones.webp` se generaron para el juego con OpenAI ImageGen.
 - La tipografía Nunito se sirve localmente con `@fontsource-variable/nunito` bajo la licencia SIL Open Font License 1.1.
 - Los títulos y botones usan Baloo 2 de `@fontsource-variable/baloo-2` bajo la licencia SIL Open Font License 1.1.
+- Los efectos de sonido (`public/sounds/`) se crearon para el juego con [earshot](https://github.com/Leonxlnx/earshot) (licencia MIT), que genera tomas nuevas a partir de diseños aprendidos de grabaciones de dominio público. Diseños usados: `tock/wood` (tocar), `paper/card` (añadir servicio), `click/soft` (conectar), `success/rise` (aceptar encargo), `success/triad` (aprobar), `error/double` (reintentar) y `paper/rip` (quitar). Si un archivo no carga, el juego usa un sintetizador Web Audio de respaldo.
